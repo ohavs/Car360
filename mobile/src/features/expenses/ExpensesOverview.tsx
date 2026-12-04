@@ -1,37 +1,41 @@
+import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { carDisplayName } from '@shared/reminders'
 import type { Car, ExpenseRecord, InsuranceRecord, ServiceRecord } from '@shared/types'
 import { formatDate, formatMoney } from '@shared/utils'
 import type { Live } from '../../data/live'
 import { useTheme } from '../../theme/ThemeProvider'
 import { radius, space } from '../../theme/tokens'
 import { Car as CarIcon, CircleParking, Droplets, Fuel, Plus, Receipt, Route, Zap, type LucideIcon } from 'lucide-react-native'
-import { Button, ListItem, SectionHeader, Sheet, Skeleton, Text, Touchable } from '../../ui'
-import { categoryLabel, EXPENSE_CATEGORIES, ExpenseSheet, isElectric } from '../expenses/ExpenseSheet'
+import { Button, Card, ListItem, SectionHeader, Skeleton, Text, Touchable } from '../../ui'
+import { categoryLabel, EXPENSE_CATEGORIES, isElectric } from './ExpenseSheet'
 
 const MONTHS = ['ינו׳', 'פבר׳', 'מרץ', 'אפר׳', 'מאי', 'יוני', 'יולי', 'אוג׳', 'ספט׳', 'אוק׳', 'נוב׳', 'דצמ׳']
 const CHART_HEIGHT = 120
 
-/** What the car costs: totals, the last twelve months, and where it goes. */
-export function ExpensesSheet({
+/**
+ * What the car costs: totals, the last twelve months, where it goes, and the
+ * latest expenses. The content of the car's expenses screen; the screen owns
+ * the editor, so it opens as one sheet over the screen.
+ */
+export function ExpensesOverview({
   car,
   services,
   insurances,
   expenses,
-  onClose,
+  onEdit,
 }: {
   car: Car
   /** the records the home screen already listens to — no second subscription */
   services: Live<ServiceRecord>
   insurances: Live<InsuranceRecord>
   expenses: Live<ExpenseRecord>
-  onClose: () => void
+  /** 'new' or an expense to edit */
+  onEdit: (e: ExpenseRecord | 'new') => void
 }) {
   const { colors } = useTheme()
+  const router = useRouter()
   const [picked, setPicked] = useState<number | null>(null)
-  // null: closed · 'new' · an expense to edit (stacks on top of this sheet)
-  const [editing, setEditing] = useState<ExpenseRecord | 'new' | null>(null)
 
   const stats = useMemo(() => {
     const entries = [
@@ -85,7 +89,7 @@ export function ExpensesSheet({
         costPerKm = cost / km
       }
     }
-    const recent = [...expenses.items].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt).slice(0, 5)
+    const recent = [...expenses.items].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt).slice(0, 20)
     return { total, year, last12, months, splits, top, perUnit, costPerKm, recent, max: Math.max(...months.map((m) => m.total)) }
   }, [services.items, insurances.items, expenses.items, car])
 
@@ -94,7 +98,7 @@ export function ExpensesSheet({
   const pickedMonth = picked !== null ? stats.months[picked] : null
 
   return (
-    <Sheet visible onClose={onClose} title={`הוצאות · ${carDisplayName(car)}`}>
+    <>
       {loading ? (
         <View style={styles.tiles}>
           {[0, 1, 2].map((i) => (
@@ -108,11 +112,10 @@ export function ExpensesSheet({
           <Text tone="muted" align="center">
             עוד לא תועדו עלויות. הוסיפו {electric ? 'טעינה' : 'תדלוק'}, חניה או עלות של טיפול — והסיכום יופיע כאן.
           </Text>
-          <Button label="הוצאה חדשה" icon={Plus} onPress={() => setEditing('new')} />
+          <Button label="הוצאה חדשה" icon={Plus} onPress={() => onEdit('new')} />
         </>
       ) : (
         <>
-          <Button label="הוצאה חדשה" icon={Plus} variant="tonal" onPress={() => setEditing('new')} />
           <View style={styles.tiles}>
             <Tile label="השנה" value={formatMoney(stats.year)} />
             <Tile label="12 חודשים" value={formatMoney(stats.last12)} />
@@ -175,7 +178,7 @@ export function ExpensesSheet({
           {stats.recent.length > 0 && (
             <>
               <SectionHeader title="הוצאות אחרונות" />
-              <View>
+              <Card padded={false}>
                 {stats.recent.map((e) => (
                   <ListItem
                     key={e.id}
@@ -189,17 +192,17 @@ export function ExpensesSheet({
                       .filter(Boolean)
                       .join(' · ')}
                     trailing={<Text variant="bodyStrong">{formatMoney(e.amount)}</Text>}
-                    onPress={() => setEditing(e)}
+                    onPress={() => onEdit(e)}
                   />
                 ))}
-              </View>
+              </Card>
             </>
           )}
 
           {stats.top.length > 0 && (
             <>
               <SectionHeader title="הטיפולים היקרים" />
-              <View>
+              <Card padded={false}>
                 {stats.top.map((s) => (
                   <ListItem
                     key={s.id}
@@ -207,15 +210,15 @@ export function ExpensesSheet({
                     subtitle={[formatDate(s.date), s.garage].filter(Boolean).join(' · ')}
                     note={s.notes}
                     trailing={<Text variant="bodyStrong">{formatMoney(s.cost)}</Text>}
+                    onPress={() => router.push({ pathname: '/car/[id]/service-edit', params: { id: s.carId, rid: s.id } })}
                   />
                 ))}
-              </View>
+              </Card>
             </>
           )}
         </>
       )}
-      {editing && <ExpenseSheet car={car} expense={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
-    </Sheet>
+    </>
   )
 }
 

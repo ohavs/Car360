@@ -97,6 +97,7 @@ function RootNavigator() {
           <Stack.Screen name="car/[id]/documents" />
           <Stack.Screen name="car/[id]/glovebox" />
           <Stack.Screen name="car/[id]/activity" />
+          <Stack.Screen name="car/[id]/expenses" />
           <Stack.Screen name="notifications" />
           <Stack.Screen name="report" />
           <Stack.Screen name="garage" />

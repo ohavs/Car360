@@ -12,7 +12,7 @@ import { useSnackbar } from './feedback'
 import { ListItem } from './ListItem'
 import { PhotoViewer } from './PhotoViewer'
 import { Touchable } from './Pressable'
-import { Sheet } from './Sheet'
+import { PickerDialog } from './PickerDialog'
 import { Text } from './Text'
 
 /** Attached photos: tap to view, ✕ to remove (after asking), + to add from
@@ -149,7 +149,7 @@ export function PhotoStrip({
         ) : null}
       </ScrollView>
 
-      <Sheet visible={choosing} onClose={() => setChoosing(false)} title={`הוספת ${label}`}>
+      <PickerDialog visible={choosing} onClose={() => setChoosing(false)} title={`הוספת ${label}`}>
         <View>
           <ListItem
             icon={ScanLine}
@@ -171,7 +171,7 @@ export function PhotoStrip({
             onPress={() => void add('library')}
           />
         </View>
-      </Sheet>
+      </PickerDialog>
 
       {viewing !== null && <PhotoViewer photos={photos} index={viewing} title={label} onClose={() => setViewing(null)} />}
 

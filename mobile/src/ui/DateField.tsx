@@ -11,7 +11,7 @@ import { Chip } from './choices'
 import { Touchable } from './Pressable'
 import { FieldTrigger } from './FieldTrigger'
 import { PressRow } from './form'
-import { Sheet } from './Sheet'
+import { PickerDialog } from './PickerDialog'
 import { Text } from './Text'
 
 const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר']
@@ -129,7 +129,7 @@ export function DateField({
       />
       )}
       {open && (
-        <CalendarSheet
+        <CalendarDialog
           title={label}
           value={value}
           presets={presets}
@@ -146,7 +146,7 @@ export function DateField({
   )
 }
 
-function CalendarSheet({
+function CalendarDialog({
   title,
   value,
   presets,
@@ -205,7 +205,7 @@ function CalendarSheet({
   }, [min, max, thisYear])
 
   return (
-    <Sheet visible onClose={onClose} title={title} contentPanning={false}>
+    <PickerDialog visible onClose={onClose} title={title}>
       {presets && presets.length > 0 && (
         <View style={styles.presets}>
           {presets.map((p) => {
@@ -307,7 +307,7 @@ function CalendarSheet({
       </View>
 
       <Button label="היום" variant="tonal" onPress={() => onPick(today)} disabled={outOfRange(today)} />
-    </Sheet>
+    </PickerDialog>
   )
 }
 
@@ -404,7 +404,7 @@ export function TimeField({
         }
       />
       )}
-      <Sheet visible={open} onClose={() => setOpen(false)} title={label} contentPanning={false}>
+      <PickerDialog visible={open} onClose={() => setOpen(false)} title={label}>
         {/* hours on the left, like every clock — even in RTL */}
         <View style={styles.wheels}>
           <Wheel count={24} value={h} onChange={setH} />
@@ -420,7 +420,7 @@ export function TimeField({
             setOpen(false)
           }}
         />
-      </Sheet>
+      </PickerDialog>
     </>
   )
 }

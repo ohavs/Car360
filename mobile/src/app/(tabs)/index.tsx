@@ -37,7 +37,6 @@ import { useReminderOpener } from '../../features/reminders/useReminderOpener'
 import { useRecordActions } from '../../features/forms/useRecordActions'
 import { AttentionCard } from '../../features/home/AttentionCard'
 import { useActivity, useCarRecords } from '../../features/home/activity'
-import { ExpensesSheet } from '../../features/home/ExpensesSheet'
 import { useTileFacts } from '../../features/home/facts'
 import { ExpenseSheet, OdometerSheet } from '../../features/expenses/ExpenseSheet'
 import { currentOdometer, readings, type Reading } from '@shared/odometer'
@@ -74,14 +73,14 @@ export default function HomeScreen() {
   const { hasUpdate, justUpdatedTo, whatsNew, dismissJustUpdated } = useUpdates()
   const router = useRouter()
   const { colors } = useTheme()
-  const [sheet, setSheet] = useState<'quick' | 'document' | 'reminder' | 'expenses' | 'expense' | 'odometer' | null>(null)
+  const [sheet, setSheet] = useState<'quick' | 'document' | 'reminder' | 'expense' | 'odometer' | null>(null)
   const [editingExpense, setEditingExpense] = useState<ExpenseRecord | null>(null)
   const opener = useReminderOpener(cars, customs, activeCar?.id)
   const { openService, openPolicy, element: recordActionsSheet } = useRecordActions()
 
   const carReminders = useMemo(() => reminders.filter((r) => r.carId === activeCar?.id), [reminders, activeCar?.id])
   const records = useCarRecords(activeCar?.id)
-  const { services, insurances, expenses } = records
+  const { services, expenses } = records
   const activity = useActivity(activeCar, records, { expense: setEditingExpense, serviceActions: openService, policyActions: openPolicy })
   const facts = useTileFacts(records)
   const firstName = user?.displayName.split(' ')[0] ?? ''
@@ -171,7 +170,7 @@ export default function HomeScreen() {
               onPress={() => router.push(`/car/${activeCar.id}/insurance`)}
             />
             <NavTile icon={FileText} label="מסמכים" detail={facts.documents} onPress={() => router.push(`/car/${activeCar.id}/documents`)} />
-            <NavTile icon={BarChart3} label="הוצאות" detail={facts.expenses} onPress={() => setSheet('expenses')} />
+            <NavTile icon={BarChart3} label="הוצאות" detail={facts.expenses} onPress={() => router.push(`/car/${activeCar.id}/expenses`)} />
             <NavTile icon={LifeBuoy} label="תא כפפות" detail="ביטוח, רישיון וחירום" onPress={() => router.push(`/car/${activeCar.id}/glovebox`)} />
             <NavTile
               icon={FileSearch}
@@ -238,9 +237,6 @@ export default function HomeScreen() {
         <ExpenseSheet key={editingExpense.id} car={activeCar} expense={editingExpense} onClose={() => setEditingExpense(null)} />
       )}
       {sheet === 'odometer' && activeCar && <OdometerSheet car={activeCar} onClose={() => setSheet(null)} />}
-      {sheet === 'expenses' && activeCar && (
-        <ExpensesSheet car={activeCar} services={services} insurances={insurances} expenses={expenses} onClose={() => setSheet(null)} />
-      )}
       {sheet === 'document' && activeCar && <DocumentSheet carId={activeCar.id} onClose={() => setSheet(null)} />}
       <NotifyPrompt enabled={cars.length > 0 && sheet === null && !justUpdatedTo} />
       {justUpdatedTo && whatsNew.length > 0 && <WhatsNewSheet version={justUpdatedTo} notes={whatsNew} onClose={dismissJustUpdated} />}
