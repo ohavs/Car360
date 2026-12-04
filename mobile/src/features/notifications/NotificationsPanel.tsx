@@ -3,19 +3,18 @@ import { BellOff, BellRing, Stethoscope } from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native'
 import { LEAD_OPTIONS, PREF_LABELS } from '@shared/notifyPrefs'
 import { space } from '../../theme/tokens'
-import { Card, FieldGroup, ListItem, SectionHeader, Text, TileStrip, TimeField } from '../../ui'
+import { Card, FieldGroup, ListItem, SelectRow, Text, TimeField } from '../../ui'
 import { useNotifications } from './NotificationsProvider'
 
 const OPTIONS = LEAD_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))
 
-/** Settings: at what time, how far ahead per type (a strip of tiles each), and the check-up. */
+/** Settings: at what time, how far ahead per type (a menu each), and the check-up. */
 export function NotificationsPanel() {
   const { permission, requestPermission, prefs, setPrefs, time, setTime, scheduledCount } = useNotifications()
   const router = useRouter()
 
   return (
     <View style={styles.root}>
-      <SectionHeader title="התראות" />
       <Card padded={false}>
         {permission === 'granted' ? (
           <ListItem
@@ -42,12 +41,13 @@ export function NotificationsPanel() {
       <FieldGroup title="מתי להתריע">
         <TimeField variant="row" label="שעת ההתראה" value={time} onChange={(t) => setTime(t || time)} />
         {PREF_LABELS.map(({ key, label }) => (
-          <View key={key} style={styles.pref}>
-            <Text variant="label" tone="onSurfaceVariant">
-              {label}
-            </Text>
-            <TileStrip tiles={OPTIONS} selected={String(prefs[key])} onSelect={(v) => setPrefs({ ...prefs, [key]: Number(v) })} bleed={false} />
-          </View>
+          <SelectRow
+            key={key}
+            label={label}
+            options={OPTIONS}
+            selected={String(prefs[key])}
+            onSelect={(v) => setPrefs({ ...prefs, [key]: Number(v) })}
+          />
         ))}
       </FieldGroup>
       <Text variant="caption" tone="muted">
@@ -59,5 +59,4 @@ export function NotificationsPanel() {
 
 const styles = StyleSheet.create({
   root: { gap: space.md },
-  pref: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.sm },
 })

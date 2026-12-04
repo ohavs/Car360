@@ -16,7 +16,18 @@ import { UpdatePanel } from '../../features/updates/UpdatePanel'
 import { useUpdates } from '../../features/updates/UpdateProvider'
 import { useTheme } from '../../theme/ThemeProvider'
 import { radius, space } from '../../theme/tokens'
-import { AppBar, Card, ConfirmDialog, IconButton, ListItem, Screen, SectionHeader, Text, useSnackbar, type ScreenScroll } from '../../ui'
+import {
+  AppBar,
+  Card,
+  CollapsibleSection,
+  ConfirmDialog,
+  IconButton,
+  ListItem,
+  Screen,
+  Text,
+  useSnackbar,
+  type ScreenScroll,
+} from '../../ui'
 
 export default function SettingsScreen() {
   const { user, signOut } = useAuth()
@@ -33,6 +44,8 @@ export default function SettingsScreen() {
   const { focus } = useLocalSearchParams<{ focus?: string }>()
   const scrollRef = useRef<ScreenScroll>(null)
   const [updateY, setUpdateY] = useState<number | null>(null)
+  // each section's open/closed state, remembered per account
+  const sk = (name: string) => `${user?.uid ?? 'anon'}:${name}`
   useEffect(() => {
     if (focus !== 'update' || updateY === null) return
     const t = setTimeout(() => {
@@ -44,72 +57,78 @@ export default function SettingsScreen() {
 
   return (
     <Screen header={<AppBar title="הגדרות" />} scrollRef={scrollRef}>
-      <SectionHeader title="חשבון" />
-      <Card padded={false}>
-        <View style={styles.profile}>
-          <View style={[styles.avatar, { backgroundColor: colors.surfaceContainer }]}>
-            {user?.photoUrl ? (
-              <Image source={user.photoUrl} style={styles.avatarImage} />
-            ) : (
-              <Text variant="title">{(user?.displayName ?? '?').slice(0, 1)}</Text>
-            )}
+      <CollapsibleSection title="חשבון" storeKey={sk('account')}>
+        <Card padded={false}>
+          <View style={styles.profile}>
+            <View style={[styles.avatar, { backgroundColor: colors.surfaceContainer }]}>
+              {user?.photoUrl ? (
+                <Image source={user.photoUrl} style={styles.avatarImage} />
+              ) : (
+                <Text variant="title">{(user?.displayName ?? '?').slice(0, 1)}</Text>
+              )}
+            </View>
+            <View style={styles.profileText}>
+              <Text variant="bodyStrong" numberOfLines={1}>
+                {user?.displayName}
+              </Text>
+              <Text variant="caption" tone="muted" numberOfLines={1} style={styles.ltr}>
+                {user?.email}
+              </Text>
+            </View>
           </View>
-          <View style={styles.profileText}>
-            <Text variant="bodyStrong" numberOfLines={1}>
-              {user?.displayName}
-            </Text>
-            <Text variant="caption" tone="muted" numberOfLines={1} style={styles.ltr}>
-              {user?.email}
-            </Text>
-          </View>
-        </View>
-        <ListItem icon={LogOut} tone="danger" title="התנתקות" onPress={() => setConfirmSignOut(true)} />
-      </Card>
+          <ListItem icon={LogOut} tone="danger" title="התנתקות" onPress={() => setConfirmSignOut(true)} />
+        </Card>
+      </CollapsibleSection>
 
-      <NotificationsPanel />
+      <CollapsibleSection title="התראות" storeKey={sk('notifications')}>
+        <NotificationsPanel />
+      </CollapsibleSection>
 
-      <SectionHeader title="מראה" />
-      <AppearancePanel />
+      <CollapsibleSection title="מראה" storeKey={sk('appearance')}>
+        <AppearancePanel />
+      </CollapsibleSection>
 
-      <SectionHeader title="כלים ונתונים" />
-      <Card padded={false}>
-        <ListItem icon={CarFront} title="הרכבים שלי" subtitle="סדר, ארכיון לרכב שנמכר, מחיקה" onPress={() => router.push('/garage')} />
-        <ListItem
-          icon={DatabaseBackup}
-          title="גיבוי הנתונים"
-          subtitle={backingUp ? 'מכין את הקובץ…' : 'כל הרכבים וההיסטוריה בקובץ אחד, לשמירה בדרייב או במייל'}
-          onPress={() => {
-            if (backingUp) return
-            setBackingUp(true)
-            shareBackup(cars)
-              .catch(() => snack('הגיבוי נכשל — בדקו את החיבור ונסו שוב', { tone: 'error' }))
-              .finally(() => setBackingUp(false))
-          }}
-        />
-        {crash && (
+      <CollapsibleSection title="כלים ונתונים" storeKey={sk('tools')}>
+        <Card padded={false}>
+          <ListItem icon={CarFront} title="הרכבים שלי" subtitle="סדר, ארכיון לרכב שנמכר, מחיקה" onPress={() => router.push('/garage')} />
           <ListItem
-            icon={Bug}
-            tone="warning"
-            title="פרטי התקלה האחרונה"
-            subtitle={`${new Date(crash.at).toLocaleString('he-IL')} · גרסה ${crash.version} · הקישו להעתקה ושלחו לנו`}
-            onPress={() => void Clipboard.setStringAsync(crashText(crash)).then(() => snack('פרטי התקלה הועתקו', { tone: 'success' }))}
-            trailing={
-              <IconButton
-                icon={X}
-                label="הסרה"
-                onPress={() => {
-                  clearCrash()
-                  setCrash(null)
-                }}
-              />
-            }
+            icon={DatabaseBackup}
+            title="גיבוי הנתונים"
+            subtitle={backingUp ? 'מכין את הקובץ…' : 'כל הרכבים וההיסטוריה בקובץ אחד, לשמירה בדרייב או במייל'}
+            onPress={() => {
+              if (backingUp) return
+              setBackingUp(true)
+              shareBackup(cars)
+                .catch(() => snack('הגיבוי נכשל — בדקו את החיבור ונסו שוב', { tone: 'error' }))
+                .finally(() => setBackingUp(false))
+            }}
           />
-        )}
-      </Card>
+          {crash && (
+            <ListItem
+              icon={Bug}
+              tone="warning"
+              title="פרטי התקלה האחרונה"
+              subtitle={`${new Date(crash.at).toLocaleString('he-IL')} · גרסה ${crash.version} · הקישו להעתקה ושלחו לנו`}
+              onPress={() => void Clipboard.setStringAsync(crashText(crash)).then(() => snack('פרטי התקלה הועתקו', { tone: 'success' }))}
+              trailing={
+                <IconButton
+                  icon={X}
+                  label="הסרה"
+                  onPress={() => {
+                    clearCrash()
+                    setCrash(null)
+                  }}
+                />
+              }
+            />
+          )}
+        </Card>
+      </CollapsibleSection>
 
-      <View onLayout={(e) => setUpdateY(e.nativeEvent.layout.y)} style={styles.section}>
-        <SectionHeader title={hasUpdate ? 'עדכון זמין' : 'עדכונים'} />
-        <UpdatePanel />
+      <View onLayout={(e) => setUpdateY(e.nativeEvent.layout.y)}>
+        <CollapsibleSection title={hasUpdate ? 'עדכון זמין' : 'עדכונים'} storeKey={sk('updates')} forceOpen={focus === 'update'}>
+          <UpdatePanel />
+        </CollapsibleSection>
       </View>
 
       <Diagnostics uid={user?.uid} />
@@ -143,7 +162,6 @@ function Diagnostics({ uid }: { uid?: string }) {
 
 const styles = StyleSheet.create({
   diag: { textAlign: 'center' },
-  section: { gap: space.lg },
   profile: {
     flexDirection: 'row',
     alignItems: 'center',
