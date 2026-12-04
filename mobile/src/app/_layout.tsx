@@ -3,6 +3,7 @@ import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import * as SystemUI from 'expo-system-ui'
 import { useEffect } from 'react'
+import { InteractionManager } from 'react-native'
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { KeyboardProvider } from 'react-native-keyboard-controller'
@@ -13,7 +14,8 @@ import { useUploadQueue } from '../features/sync/useUploadQueue'
 import { NotificationsProvider } from '../features/notifications/NotificationsProvider'
 import { UpdateProvider } from '../features/updates/UpdateProvider'
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider'
-import { CarsProvider } from '../data/CarsProvider'
+import { CarsProvider, useGarage } from '../data/CarsProvider'
+import { migratePhotos } from '../data/migratePhotos'
 import { RemindersProvider } from '../data/RemindersProvider'
 import { SnackbarProvider } from '../ui'
 import { installCrashLog } from '../lib/crashLog'
@@ -28,11 +30,31 @@ installCrashLog()
 void SplashScreen.preventAutoHideAsync()
 SplashScreen.setOptions({ duration: 250, fade: true })
 
+/** Moves photos kept inside records to Storage, once, when the app is idle. */
+function usePhotoMigration(uid: string | null) {
+  const { allCars, loading } = useGarage()
+  const ready = Boolean(uid) && !loading && allCars.length > 0
+  useEffect(() => {
+    if (!ready || !uid) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // after the first screen settled, never in the middle of opening one
+    const task = InteractionManager.runAfterInteractions(() => {
+      timer = setTimeout(() => void migratePhotos(uid, allCars), 4000)
+    })
+    return () => {
+      task.cancel()
+      if (timer) clearTimeout(timer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per account, with the cars known then
+  }, [ready, uid])
+}
+
 function RootNavigator() {
   const { user, loading } = useAuth()
   const { colors, dark } = useTheme()
   // photos taken offline upload themselves once the network is back
   useUploadQueue(Boolean(user))
+  usePhotoMigration(user?.uid ?? null)
 
   useEffect(() => {
     if (!loading) void SplashScreen.hideAsync()
@@ -65,7 +87,6 @@ function RootNavigator() {
           <Stack.Screen name="car/[id]/insurance" />
           <Stack.Screen name="car/[id]/documents" />
           <Stack.Screen name="car/[id]/glovebox" />
-          <Stack.Screen name="gallery" />
           <Stack.Screen name="notifications" />
           <Stack.Screen name="report" />
           <Stack.Screen name="garage" />

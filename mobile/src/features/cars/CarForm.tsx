@@ -28,6 +28,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { BlocksEditor } from '../forms/BlocksEditor'
 import { FormScreen, useSaver } from '../forms/FormScreen'
 import { useFormGuard } from '../forms/useFormGuard'
+import { isDirty } from '../../lib/dirty'
 
 const FUEL_TYPES = ['בנזין', 'דיזל', 'היברידי', 'חשמלי', 'גפ״מ (גז)'] as const
 
@@ -46,7 +47,7 @@ export function CarForm({ initial }: { initial?: Car }) {
   const [errors, setErrors] = useState<{ name?: string; plate?: string }>({})
   const [fetching, setFetching] = useState(false)
   const [cutting, setCutting] = useState(false)
-  const dirty = JSON.stringify(draft) !== JSON.stringify(start)
+  const dirty = isDirty(draft, start)
   const { dialog, leave, release } = useFormGuard(dirty)
   const { saving, run } = useSaver()
   const isNew = !initial
@@ -132,7 +133,7 @@ export function CarForm({ initial }: { initial?: Car }) {
       snack(`${carDisplayName(start)} נמחק`, { tone: 'info' })
       release()
       router.dismissTo('/')
-    }, 'המחיקה נכשלה — בדקו את החיבור ונסו שוב')
+    }, 'המחיקה נכשלה')
 
   return (
     <FormScreen

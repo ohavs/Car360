@@ -30,6 +30,11 @@ export function CarsProvider({ children }: { children: ReactNode }) {
     writePref('activeCar', id)
   }, [])
 
+  // a stable lookup: screens that take carById as a dependency don't redo
+  // their work on every unrelated render
+  const byId = useMemo(() => new Map(allCars.map((c) => [c.id, c])), [allCars])
+  const carById = useCallback((id: string | undefined) => (id ? byId.get(id) : undefined), [byId])
+
   const value = useMemo<CarsState>(
     () => ({
       cars,
@@ -39,9 +44,9 @@ export function CarsProvider({ children }: { children: ReactNode }) {
       // a remembered car that no longer exists falls back to the first one
       activeCar: cars.find((c) => c.id === activeId) ?? cars[0] ?? null,
       setActiveCarId,
-      carById: (id) => allCars.find((c) => c.id === id),
+      carById,
     }),
-    [cars, allCars, loading, error, activeId, setActiveCarId],
+    [cars, allCars, loading, error, activeId, setActiveCarId, carById],
   )
   return <CarsContext.Provider value={value}>{children}</CarsContext.Provider>
 }

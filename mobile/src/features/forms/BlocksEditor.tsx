@@ -17,6 +17,7 @@ import {
   TextField,
   type ChoiceOption,
 } from '../../ui'
+import { isDirty } from '../../lib/dirty'
 
 export const BLOCK_ICON: Record<BlockType, LucideIcon> = {
   text: StickyNote,
@@ -106,7 +107,7 @@ function BlockSheet({
   const [draft, setDraft] = useState(block)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
-  const dirty = JSON.stringify(draft) !== JSON.stringify(block)
+  const dirty = isDirty(draft, block)
   const set = (patch: Partial<InfoBlock>) => setDraft((d) => ({ ...d, ...patch }))
 
   const save = () => {

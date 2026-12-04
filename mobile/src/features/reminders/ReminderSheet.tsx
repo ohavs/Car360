@@ -9,6 +9,7 @@ import { addToCalendar } from '../../lib/calendar'
 import { useTheme } from '../../theme/ThemeProvider'
 import { radius, space } from '../../theme/tokens'
 import { Button, Chip, ConfirmDialog, DateField, Select, Sheet, Text, TimeField, TextField, useSnackbar } from '../../ui'
+import { isDirty } from '../../lib/dirty'
 
 const SUGGESTIONS = ['חידוש רישיון נהיגה', 'בדיקת לחץ אוויר', 'החלפת מגבים', 'תשלום אגרה']
 
@@ -46,7 +47,7 @@ export function ReminderSheet({
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const dirty = JSON.stringify(draft) !== JSON.stringify(start)
+  const dirty = isDirty(draft, start)
   const set = (patch: Partial<CustomReminder>) => setDraft((d) => ({ ...d, ...patch }))
 
   const save = async () => {

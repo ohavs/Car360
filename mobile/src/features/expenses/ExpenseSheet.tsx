@@ -6,6 +6,7 @@ import { formatDate, newId, todayISO } from '@shared/utils'
 import { deleteRecord, recordOdometer, saveRecord } from '../../data/mutations'
 import { space } from '../../theme/tokens'
 import { Button, ConfirmDialog, DateField, FilterChips, NumberField, Sheet, TextField, useSnackbar } from '../../ui'
+import { isDirty } from '../../lib/dirty'
 
 export const EXPENSE_CATEGORIES: ExpenseCategory[] = ['דלק', 'חניה', 'כביש אגרה', 'דוח', 'שטיפה', 'אחר']
 
@@ -24,7 +25,7 @@ export function ExpenseSheet({ car, expense, onClose }: { car: Car; expense?: Ex
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const dirty = JSON.stringify(draft) !== JSON.stringify(start)
+  const dirty = isDirty(draft, start)
   const set = (patch: Partial<ExpenseRecord>) => setDraft((d) => ({ ...d, ...patch }))
   const fuel = draft.category === 'דלק'
 

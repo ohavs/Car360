@@ -1,28 +1,27 @@
 import { useContext, useState, type ReactNode } from 'react'
-import type { StyleProp, ViewStyle } from 'react-native'
-import Animated, { Easing, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated'
+import { View, type StyleProp, type ViewStyle } from 'react-native'
+import Animated, { Easing, FadeInDown } from 'react-native-reanimated'
 import { motion } from '../theme/tokens'
 import { ScreenOpenedAt } from './Screen'
 
-/** Content arrives instead of blinking in: a short rise-and-fade, staggered
- *  by `index`; removals fade and the rest of the list closes the gap. */
+/**
+ * A row that was added while the screen was already open rises in; anything
+ * that was there when the screen opened is a plain view.
+ *
+ * No layout or exit animation: a layout transition on every row made each
+ * list measure all of its rows again on every change, and an exit kept a
+ * deleted row's view alive for the length of the fade.
+ */
 export function Appear({ index = 0, children, style }: { index?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const openedAt = useContext(ScreenOpenedAt)
-  // during the screen's own transition (and the first data load right after
-  // it) content just appears; only later additions rise in
   const [animate] = useState(() => Date.now() - openedAt > 700)
+  if (!animate) return <View style={style}>{children}</View>
   return (
     <Animated.View
-      entering={
-        animate
-          ? FadeInDown.duration(motion.standard)
-              .delay(Math.min(index, 8) * 40)
-              .easing(Easing.out(Easing.cubic))
-              .withInitialValues({ opacity: 0, transform: [{ translateY: 14 }] })
-          : undefined
-      }
-      exiting={FadeOut.duration(motion.fast)}
-      layout={LinearTransition.duration(motion.standard)}
+      entering={FadeInDown.duration(motion.standard)
+        .delay(Math.min(index, 8) * 40)
+        .easing(Easing.out(Easing.cubic))
+        .withInitialValues({ opacity: 0, transform: [{ translateY: 14 }] })}
       style={style}
     >
       {children}

@@ -9,6 +9,7 @@ import { deleteRecord, saveRecord } from '../../data/mutations'
 import { useTheme } from '../../theme/ThemeProvider'
 import { radius, space } from '../../theme/tokens'
 import { Button, ConfirmDialog, FilterChips, Sheet, Text, TextField, Touchable, useSnackbar } from '../../ui'
+import { isDirty } from '../../lib/dirty'
 
 export const CATEGORIES: DocumentCategory[] = ['רישיון רכב', 'ביטוח', 'טסט', 'קבלה', 'תמונה', 'אחר']
 
@@ -32,7 +33,7 @@ export function DocumentSheet({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
-  const dirty = JSON.stringify(draft) !== JSON.stringify(start)
+  const dirty = isDirty(draft, start)
 
   // a multi-page PDF: the first page is this document, the rest become
   // "<name> · עמ׳ 2/3"… next to it

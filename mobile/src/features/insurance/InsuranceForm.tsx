@@ -13,6 +13,7 @@ import { FormScreen, useSaver } from '../forms/FormScreen'
 import { useFormGuard } from '../forms/useFormGuard'
 import { scanPolicy, type PolicyFields } from '../scan/smartScan'
 import { useSmartFill } from '../scan/useSmartFill'
+import { isDirty } from '../../lib/dirty'
 
 const KINDS: InsuranceKind[] = ['חובה', 'מקיף', 'צד ג׳', 'אחר']
 
@@ -72,7 +73,7 @@ export function InsuranceForm({
   })
   const [draft, setDraft] = useState(start)
   const [errors, setErrors] = useState<{ company?: string; endDate?: string }>({})
-  const dirty = JSON.stringify(draft) !== JSON.stringify(start)
+  const dirty = isDirty(draft, start)
   const { dialog, leave } = useFormGuard(dirty)
   const { saving, run } = useSaver()
   const set = <K extends keyof InsuranceRecord>(key: K, value: InsuranceRecord[K]) => setDraft((d) => ({ ...d, [key]: value }))
@@ -131,7 +132,7 @@ export function InsuranceForm({
       await deleteRecord('insurances', start)
       snack('הפוליסה נמחקה', { tone: 'info' })
       leave()
-    }, 'המחיקה נכשלה — בדקו את החיבור ונסו שוב')
+    }, 'המחיקה נכשלה')
 
   return (
     <FormScreen

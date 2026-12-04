@@ -11,6 +11,7 @@ import { FormScreen, useSaver } from '../forms/FormScreen'
 import { useFormGuard } from '../forms/useFormGuard'
 import { scanReceipt, type ReceiptFields } from '../scan/smartScan'
 import { useSmartFill } from '../scan/useSmartFill'
+import { isDirty } from '../../lib/dirty'
 
 const RECEIPT_LABELS: Record<keyof ReceiptFields, string> = {
   title: 'מה נעשה',
@@ -40,7 +41,7 @@ export function ServiceForm({ car, initial, from }: { car: Car; initial?: Servic
   )
   const [draft, setDraft] = useState(start)
   const [error, setError] = useState<string | null>(null)
-  const dirty = JSON.stringify(draft) !== JSON.stringify(start)
+  const dirty = isDirty(draft, start)
   const { dialog, leave } = useFormGuard(dirty)
   const { saving, run } = useSaver()
   const set = <K extends keyof ServiceRecord>(key: K, value: ServiceRecord[K]) => setDraft((d) => ({ ...d, [key]: value }))
@@ -94,7 +95,7 @@ export function ServiceForm({ car, initial, from }: { car: Car; initial?: Servic
       await deleteRecord('services', start)
       snack('הטיפול נמחק', { tone: 'info' })
       leave()
-    }, 'המחיקה נכשלה — בדקו את החיבור ונסו שוב')
+    }, 'המחיקה נכשלה')
 
   return (
     <FormScreen

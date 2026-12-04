@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useGarage } from '../../data/CarsProvider'
 import { shareBackup } from '../../data/backup'
+import { liveStats } from '../../data/live'
+import { photoMigrationDone } from '../../data/migratePhotos'
 import { clearCrash, crashText, readCrash } from '../../lib/crashLog'
 import { useAuth } from '../../features/auth/AuthProvider'
 import { NotificationsPanel } from '../../features/notifications/NotificationsPanel'
@@ -110,6 +112,8 @@ export default function SettingsScreen() {
         <UpdatePanel />
       </View>
 
+      <Diagnostics uid={user?.uid} />
+
       <ConfirmDialog
         visible={confirmSignOut}
         title="להתנתק?"
@@ -125,7 +129,20 @@ export default function SettingsScreen() {
   )
 }
 
+/** A quiet line for checking on a phone that the data layer behaves: how
+ *  many live listeners are open and whether old inline photos were moved. */
+function Diagnostics({ uid }: { uid?: string }) {
+  const [stats] = useState(liveStats)
+  const moved = uid ? photoMigrationDone(uid) : false
+  return (
+    <Text variant="caption" tone="muted" style={styles.diag}>
+      {`${stats.listeners} מאזינים · ${stats.rows} רשומות בזיכרון · תמונות ${moved ? 'באחסון' : 'בהעברה'}`}
+    </Text>
+  )
+}
+
 const styles = StyleSheet.create({
+  diag: { textAlign: 'center' },
   section: { gap: space.lg },
   profile: {
     flexDirection: 'row',

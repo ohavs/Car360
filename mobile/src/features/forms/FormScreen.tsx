@@ -73,7 +73,7 @@ export function FormScreen({
 export function useSaver() {
   const snack = useSnackbar()
   const [saving, setSaving] = useState(false)
-  const run = async (work: () => Promise<void>, failure = 'השמירה נכשלה — בדקו את החיבור ונסו שוב') => {
+  const run = async (work: () => Promise<void>, failure = 'השמירה נכשלה') => {
     if (saving) return
     setSaving(true)
     try {
