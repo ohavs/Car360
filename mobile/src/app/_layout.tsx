@@ -13,6 +13,7 @@ import { OfflineNotice } from '../features/sync/OfflineNotice'
 import { useUploadQueue } from '../features/sync/useUploadQueue'
 import { NotificationsProvider } from '../features/notifications/NotificationsProvider'
 import { UpdateProvider } from '../features/updates/UpdateProvider'
+import { UpdatePrompt } from '../features/updates/UpdatePrompt'
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider'
 import { CarsProvider, useGarage } from '../data/CarsProvider'
 import { migratePhotos } from '../data/migratePhotos'
@@ -71,6 +72,7 @@ function RootNavigator() {
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
       <OfflineNotice />
+      {user && <UpdatePrompt />}
       <Stack
         screenOptions={{
           headerShown: false,

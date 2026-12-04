@@ -32,6 +32,9 @@ interface UpdateState {
   openPermissionSettings: () => void
 }
 
+/** how often an open app looks for a newer build */
+const RECHECK_MS = 10 * 60_000
+
 const UpdateContext = createContext<UpdateState | null>(null)
 
 const ERRORS: Record<string, string> = {
@@ -62,9 +65,11 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     setPhaseState(phaseRef.current)
   }, [])
 
+  const lastCheck = useRef(0)
   const check = useCallback(async () => {
     const busy = ['checking', 'downloading', 'installing', 'confirming'].includes(phaseRef.current.kind)
     if (busy) return
+    lastCheck.current = Date.now()
     setPhase({ kind: 'checking' })
     try {
       const release = await findLatestRelease(buildChannel)
@@ -117,6 +122,21 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     }
     await downloadAndInstall(release)
   }, [downloadAndInstall, setPhase])
+
+  // an app left open in the background still hears about a new build: look
+  // again whenever it comes back to the front, and every so often while open
+  useEffect(() => {
+    const maybeCheck = () => {
+      const idle = ['idle', 'upToDate', 'error'].includes(phaseRef.current.kind)
+      if (idle && Date.now() - lastCheck.current > RECHECK_MS) void check()
+    }
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && maybeCheck())
+    const timer = setInterval(maybeCheck, RECHECK_MS)
+    return () => {
+      sub.remove()
+      clearInterval(timer)
+    }
+  }, [check])
 
   // coming back from the "install unknown apps" screen: carry on by itself
   useEffect(() => {
