@@ -7,7 +7,7 @@ import { useTheme } from '../theme/ThemeProvider'
 import { radius, space } from '../theme/tokens'
 import { Text, Touchable } from '../ui'
 import { CarSilhouette } from '../ui/CarSilhouette'
-import { fixed } from '../theme/fixed'
+import { fixed, rippleOn } from '../theme/fixed'
 
 const FEATURES = ['טיפולים', 'ביטוחים', 'טסט', 'מסמכים', 'תזכורות', 'שיתוף']
 
@@ -24,7 +24,7 @@ export default function LoginScreen() {
     try {
       await signIn()
     } catch (e) {
-      setError(e instanceof SignInError ? e.message : 'הכניסה נכשלה. נסו שוב.')
+      setError(e instanceof SignInError ? e.message : 'הכניסה נכשלה — נסו שוב')
     } finally {
       setBusy(false)
     }
@@ -77,7 +77,7 @@ export default function LoginScreen() {
           accessibilityRole="button"
           accessibilityLabel="כניסה עם Google"
           accessibilityState={{ busy }}
-          rippleColor={fixed.rippleOnFill}
+          rippleColor={rippleOn(colors.onPrimary)}
           style={[styles.google, { backgroundColor: colors.primary }, busy && styles.busy]}
         >
           <View style={styles.googleLogo}>

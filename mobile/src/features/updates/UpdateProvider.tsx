@@ -38,14 +38,14 @@ const RECHECK_MS = 10 * 60_000
 const UpdateContext = createContext<UpdateState | null>(null)
 
 const ERRORS: Record<string, string> = {
-  E_CHECKSUM: 'הקובץ שהורד פגום. נסו שוב.',
-  E_DOWNLOAD: 'ההורדה נכשלה. בדקו את החיבור לאינטרנט ונסו שוב.',
-  E_INSTALL: 'לא הצלחנו להתחיל את ההתקנה. נסו שוב.',
+  E_CHECKSUM: 'הקובץ שהורד פגום — נסו שוב',
+  E_DOWNLOAD: 'ההורדה נכשלה — בדקו את החיבור ונסו שוב',
+  E_INSTALL: 'ההתקנה לא התחילה — נסו שוב',
 }
 
 function messageFor(error: unknown): string {
   const code = (error as { code?: string } | null)?.code
-  return (code && ERRORS[code]) || 'משהו השתבש. נסו שוב.'
+  return (code && ERRORS[code]) || 'משהו השתבש — נסו שוב'
 }
 
 export function UpdateProvider({ children }: { children: ReactNode }) {
@@ -165,7 +165,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
           const aborted = event.code === 3
           return aborted
             ? { kind: 'available', release }
-            : { kind: 'error', message: 'ההתקנה נכשלה. נסו שוב.', release }
+            : { kind: 'error', message: 'ההתקנה נכשלה — נסו שוב', release }
         }
         return p
       })

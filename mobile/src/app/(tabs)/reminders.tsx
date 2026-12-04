@@ -74,7 +74,7 @@ export default function RemindersScreen() {
 
   return (
     <Screen
-      header={<AppBar title="תזכורות" subtitle="טסט, ביטוחים, טיפולים — הכל במקום אחד" />}
+      header={<AppBar title="תזכורות" subtitle="טסט, ביטוחים, טיפולים — הכול במקום אחד" />}
       fab={cars.length > 0 ? <FAB icon={BellPlus} label="תזכורת חדשה" onPress={() => setEditing('new')} /> : undefined}
     >
       {permission !== 'granted' && (
@@ -100,7 +100,7 @@ export default function RemindersScreen() {
         <EmptyState
           icon={Bell}
           title="אין תזכורות"
-          subtitle="תאריכי טסט, ביטוח וטיפולים יופיעו כאן אוטומטית. אפשר גם להוסיף תזכורת משלכם."
+          subtitle="תאריכי טסט, ביטוח וטיפולים יופיעו כאן לבד — ואפשר גם להוסיף תזכורת משלכם"
           action={cars.length > 0 ? <Button label="תזכורת חדשה" icon={BellPlus} onPress={() => setEditing('new')} /> : undefined}
         />
       ) : (

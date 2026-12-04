@@ -36,14 +36,14 @@ GoogleSignin.configure({ webClientId })
 
 async function signInWithGoogle(): Promise<SignInResult> {
   if (!webClientId) {
-    throw new SignInError('הכניסה עם Google עוד לא הוגדרה בגרסה הזו (חסר google-services.json).')
+    throw new SignInError('הכניסה עם Google עוד לא הוגדרה בגרסה הזו (חסר google-services.json)')
   }
   try {
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true })
     const response = await GoogleSignin.signIn()
     if (response.type === 'cancelled') return 'cancelled'
     const idToken = response.data.idToken
-    if (!idToken) throw new SignInError('Google לא החזיר אסימון כניסה. נסו שוב.')
+    if (!idToken) throw new SignInError('Google לא החזיר אסימון כניסה — נסו שוב')
     await signInWithCredential(getAuth(), GoogleAuthProvider.credential(idToken))
     return 'signed-in'
   } catch (error) {
@@ -52,14 +52,14 @@ async function signInWithGoogle(): Promise<SignInResult> {
       if (error.code === statusCodes.SIGN_IN_CANCELLED) return 'cancelled'
       if (error.code === statusCodes.IN_PROGRESS) return 'cancelled'
       if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-        throw new SignInError('צריך את Google Play Services כדי להתחבר.')
+        throw new SignInError('צריך את Google Play Services כדי להתחבר')
       }
       // "10" is Google's DEVELOPER_ERROR: this build's signing key is not registered in Firebase
       if (String(error.code) === '10') {
-        throw new SignInError('טביעת האצבע של הגרסה לא רשומה ב-Firebase (DEVELOPER_ERROR).')
+        throw new SignInError('טביעת האצבע של הגרסה לא רשומה ב-Firebase (DEVELOPER_ERROR)')
       }
     }
-    throw new SignInError('הכניסה נכשלה. בדקו את החיבור לאינטרנט ונסו שוב.')
+    throw new SignInError('הכניסה נכשלה — בדקו את החיבור ונסו שוב')
   }
 }
 

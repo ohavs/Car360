@@ -120,7 +120,7 @@ export function DocumentSheet({
       onSave={save}
       onDelete={doc ? remove : undefined}
       deleteTitle="למחוק את המסמך?"
-      deleteMessage={`"${start.title}" יימחק לצמיתות.`}
+      deleteMessage={`"${start.title}" יימחק. אי אפשר לשחזר.`}
     >
       {draft.imageUrl ? (
         <Touchable

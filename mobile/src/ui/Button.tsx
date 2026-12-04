@@ -4,7 +4,7 @@ import { useTheme } from '../theme/ThemeProvider'
 import { radius, space } from '../theme/tokens'
 import { Touchable } from './Pressable'
 import { Text } from './Text'
-import { fixed } from '../theme/fixed'
+import { rippleOn } from '../theme/fixed'
 
 /** dangerText: the quiet red "מחיקה" at the start of a sheet's bottom row */
 export type ButtonVariant = 'filled' | 'brand' | 'tonal' | 'outlined' | 'text' | 'danger' | 'dangerText'
@@ -55,7 +55,7 @@ export function Button({
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
-      rippleColor={variant === 'filled' || variant === 'brand' || variant === 'danger' ? fixed.rippleOnFill : undefined}
+      rippleColor={variant === 'filled' || variant === 'brand' || variant === 'danger' ? rippleOn(fg) : undefined}
       style={[
         styles.base,
         size === 'large' && styles.large,

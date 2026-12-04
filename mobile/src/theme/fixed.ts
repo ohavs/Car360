@@ -1,3 +1,5 @@
+import { isLight } from './palettes'
+
 /**
  * The colours that do not follow the palette, on purpose, each named for
  * what it is: a photo is shown on black whatever the theme, an Israeli plate
@@ -20,3 +22,10 @@ export const fixed = {
   alert: '#dc2626',
   google: { red: '#EA4335', blue: '#4285F4', yellow: '#FBBC05', green: '#34A853' },
 } as const
+
+/** The ripple for a filled control, from the colour of its content: light
+ *  content sits on a dark fill (a white ripple shows), dark content on a light
+ *  one, as the filled buttons are in the dark theme. */
+export function rippleOn(content: string): string {
+  return isLight(content) ? fixed.rippleOnFill : fixed.ripple.light
+}

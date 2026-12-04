@@ -27,6 +27,8 @@ export function ShareSheet({ car, onClose }: { car: Car; onClose: () => void }) 
   const [revoking, setRevoking] = useState(false)
   const url = car.publicToken ? `${PUBLIC_BASE}${car.publicToken}` : null
   const name = carDisplayName(car)
+  // "ל" joins a Hebrew name directly, and a Latin one ("Tesla") with a hyphen
+  const toName = /^[\u0590-\u05FF]/.test(name) ? `ל${name}` : `ל-${name}`
 
   const run = async (kind: 'pdf' | 'link' | 'invite', work: () => Promise<void>, failure: string) => {
     setBusy(kind)
@@ -45,15 +47,15 @@ export function ShareSheet({ car, onClose }: { car: Car; onClose: () => void }) 
   const invite = () => {
     const normalized = email.trim().toLowerCase()
     if (!EMAIL.test(normalized)) return setEmailError('כתובת אימייל לא תקינה')
-    if (car.sharedWith.includes(normalized) || normalized === user?.email.toLowerCase()) return setEmailError('כבר יש לו גישה')
+    if (car.sharedWith.includes(normalized) || normalized === user?.email.toLowerCase()) return setEmailError('לכתובת הזו כבר יש גישה')
     void run(
       'invite',
       async () => {
         await setSharedWith(car, [...car.sharedWith, normalized])
         setEmail('')
-        snack(`${normalized} יכול עכשיו לראות ולערוך את ${name}`, { tone: 'success' })
+        snack(`ל-${normalized} יש עכשיו גישה ${toName}`, { tone: 'success' })
       },
-      'השיתוף נכשל. בדקו את החיבור.',
+      'השיתוף נכשל — בדקו את החיבור ונסו שוב',
     )
   }
 
@@ -161,7 +163,7 @@ export function ShareSheet({ car, onClose }: { car: Car; onClose: () => void }) 
       <ConfirmDialog
         visible={removing !== null}
         title="להסיר את השיתוף?"
-        message={`${removing ?? ''} לא יראה יותר את ${name}.`}
+        message={`ל-${removing ?? ''} לא תהיה יותר גישה ${toName}.`}
         confirmLabel="הסרה"
         destructive
         onCancel={() => setRemoving(null)}

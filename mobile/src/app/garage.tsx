@@ -111,7 +111,7 @@ export default function GarageScreen() {
       <ConfirmDialog
         visible={deleting !== null}
         title={`למחוק את ${deleting ? carDisplayName(deleting) : ''} לצמיתות?`}
-        message="הרכב יימחק יחד עם כל הטיפולים, הביטוחים, המסמכים וההוצאות שלו. אי אפשר לשחזר."
+        message="הרכב יימחק יחד עם כל הטיפולים, הביטוחים, המסמכים, ההוצאות והתזכורות שלו. אי אפשר לשחזר."
         confirmLabel="מחיקה"
         destructive
         onCancel={() => setDeleting(null)}

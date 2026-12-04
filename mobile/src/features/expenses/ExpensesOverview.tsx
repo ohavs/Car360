@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native'
 import type { Car, ExpenseRecord, InsuranceRecord, ServiceRecord } from '@shared/types'
 import { formatDate, formatMoney } from '@shared/utils'
 import type { Live } from '../../data/live'
+import { mix } from '../../theme/palettes'
 import { useTheme } from '../../theme/ThemeProvider'
 import { radius, space } from '../../theme/tokens'
 import { Car as CarIcon, CircleParking, Droplets, Fuel, Plus, Receipt, Route, Zap, type LucideIcon } from 'lucide-react-native'
@@ -34,6 +35,8 @@ export function ExpensesOverview({
   onEdit: (e: ExpenseRecord | 'new') => void
 }) {
   const { colors } = useTheme()
+  // the months not picked stay in the hue, faded: the outline grey vanished on the dark theme
+  const dimBrand = mix(colors.brand, colors.background, 0.3)
   const router = useRouter()
   const [picked, setPicked] = useState<number | null>(null)
 
@@ -144,7 +147,7 @@ export function ExpensesOverview({
                       <View
                         style={[
                           styles.bar,
-                          { height: h, backgroundColor: picked === null || picked === i ? colors.brand : colors.outline },
+                          { height: h, backgroundColor: picked === null || picked === i ? colors.brand : dimBrand },
                         ]}
                       />
                     </View>

@@ -105,8 +105,8 @@ export function CarForm({ initial }: { initial?: Car }) {
     } catch (e) {
       snack(
         e instanceof ModelNotReady
-          ? 'הכלי עוד יורד לטלפון מ-Google. נסו שוב בעוד דקה.'
-          : 'לא הצלחנו להפריד את הרכב מהרקע. נסו תמונה שבה הרכב שלם וברור.',
+          ? 'הכלי עוד יורד לטלפון מ-Google — נסו שוב בעוד דקה'
+          : 'הרקע לא הוסר — נסו תמונה שבה הרכב שלם וברור',
         { tone: 'error' },
       )
     } finally {
@@ -136,7 +136,7 @@ export function CarForm({ initial }: { initial?: Car }) {
       }
       await saveCar(car)
       if (initial?.imageUrl && initial.imageUrl !== imageUrl) void deleteImage(initial.imageUrl)
-      snack(isNew ? `${carDisplayName(car)} נוסף לחניה` : 'הפרטים נשמרו', { tone: 'success' })
+      snack(isNew ? `${carDisplayName(car)} נוסף לחניה` : `${carDisplayName(car)} עודכן`, { tone: 'success' })
       if (isNew) setActiveCarId(car.id)
       route.close()
     })
@@ -166,7 +166,7 @@ export function CarForm({ initial }: { initial?: Car }) {
       onSave={save}
       onDelete={!isNew && isOwner ? remove : undefined}
       deleteTitle={`למחוק את ${carDisplayName(start)}?`}
-      deleteMessage="הרכב יימחק יחד עם כל הטיפולים, הביטוחים, המסמכים והתזכורות שלו. אי אפשר לשחזר."
+      deleteMessage="הרכב יימחק יחד עם כל הטיפולים, הביטוחים, המסמכים, ההוצאות והתזכורות שלו. אי אפשר לשחזר."
     >
       {draft.imageUrl ? (
         <>

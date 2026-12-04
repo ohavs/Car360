@@ -144,7 +144,7 @@ export function ServiceForm({ car, initial, from }: { car: Car; initial?: Servic
       onSave={save}
       onDelete={initial ? remove : undefined}
       deleteTitle="למחוק את הטיפול?"
-      deleteMessage={`"${start.title || 'טיפול'}" מ-${formatDate(start.date)} יימחק יחד עם הקבלות שלו.`}
+      deleteMessage={`"${start.title || 'טיפול'}" מ-${formatDate(start.date)} יימחק יחד עם הקבלות שלו. אי אפשר לשחזר.`}
     >
       {smart.status}
       <TitleInput value={draft.title} onChangeText={setTitle} placeholder="מה נעשה?" error={error} />

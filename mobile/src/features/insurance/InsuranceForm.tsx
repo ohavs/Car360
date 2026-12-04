@@ -181,7 +181,7 @@ export function InsuranceForm({
       onSave={save}
       onDelete={initial ? remove : undefined}
       deleteTitle="למחוק את הפוליסה?"
-      deleteMessage={`ביטוח ${start.kind}${start.company ? ` ב${start.company}` : ''} יימחק יחד עם הצילומים שלו.`}
+      deleteMessage={`ביטוח ${start.kind}${start.company ? ` ב${start.company}` : ''} יימחק יחד עם הצילומים שלו. אי אפשר לשחזר.`}
     >
       {smart.status}
       <TitleInput value={draft.company} onChangeText={setCompany} placeholder="חברת הביטוח" error={errors.company} />

@@ -137,7 +137,7 @@ export default function HomeScreen() {
       ) : !activeCar ? (
         <EmptyState
           icon={CarFront}
-          title="עדיין אין רכבים"
+          title="עוד אין רכבים"
           subtitle="הוסיפו את הרכב הראשון — עם מספר הרישוי נמלא את רוב הפרטים לבד"
           action={<Button label="הוספת רכב" icon={Plus} onPress={() => router.push('/car/new')} />}
         />

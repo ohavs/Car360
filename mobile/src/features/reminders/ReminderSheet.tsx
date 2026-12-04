@@ -88,7 +88,7 @@ export function ReminderSheet({
     if (!reminder) return
     void run(async () => {
       await saveRecord('reminders', { ...reminder, done, doneAt: done ? doneAt : undefined, updatedAt: Date.now() })
-      snack(done ? `"${reminder.title}" בוצע · ${formatDate(doneAt)}` : 'הסימון בוטל — התזכורת חזרה לרשימה', {
+      snack(done ? `"${reminder.title}" סומן כבוצע · ${formatDate(doneAt)}` : 'הסימון בוטל — התזכורת חזרה לרשימה', {
         tone: 'success',
       })
       sheet.close()
@@ -119,7 +119,7 @@ export function ReminderSheet({
       onSave={save}
       onDelete={reminder ? remove : undefined}
       deleteTitle="למחוק את התזכורת?"
-      deleteMessage={`"${start.title}" תימחק לצמיתות.`}
+      deleteMessage={`התזכורת "${start.title}" תימחק. אי אפשר לשחזר.`}
     >
       {reminder?.done ? (
         <View style={[styles.doneBox, { backgroundColor: colors.successContainer }]}>

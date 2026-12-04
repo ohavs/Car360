@@ -19,7 +19,7 @@ export default function DocumentsTab() {
       {loading ? (
         <Skeleton height={180} radius={radius.card} />
       ) : !activeCar ? (
-        <EmptyState icon={FileText} title="אין רכבים עדיין" subtitle="הוסיפו רכב כדי לשמור מסמכים" />
+        <EmptyState icon={FileText} title="עוד אין רכבים" subtitle="הוסיפו רכב כדי לשמור מסמכים" />
       ) : (
         <>
           {cars.length > 1 && (

@@ -33,7 +33,7 @@ export function AttentionCard({
       <View style={styles.allGood}>
         <CheckCircle2 size={icon.sm} color={colors.success} strokeWidth={2.2} />
         <Text variant="label" tone="onSurfaceVariant">
-          הכל מסודר — אין מה שדורש טיפול
+          הכול מסודר — אין מה שדורש טיפול
         </Text>
       </View>
     )

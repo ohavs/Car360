@@ -8,8 +8,8 @@ import { ConfirmDialog, EmptyState, PhotoViewer, Skeleton, TileStrip, useSnackba
 import { DocumentGrid } from '../cars/DocumentGrid'
 import { CATEGORIES, DocumentSheet } from './DocumentSheet'
 
-type Filter = 'הכל' | DocumentCategory
-const FILTERS: Filter[] = ['הכל', ...CATEGORIES]
+type Filter = 'הכול' | DocumentCategory
+const FILTERS: Filter[] = ['הכול', ...CATEGORIES]
 
 /**
  * A car's documents: category filter, the grid, the viewer (edit/delete in
@@ -20,13 +20,13 @@ const FILTERS: Filter[] = ['הכל', ...CATEGORIES]
 export function useCarDocuments(id: string | undefined) {
   const snack = useSnackbar()
   const { items, loading } = useLiveSub<CarDocument>(id, 'documents')
-  const [filter, setFilter] = useState<Filter>('הכל')
+  const [filter, setFilter] = useState<Filter>('הכול')
   const [viewing, setViewing] = useState<number | null>(null)
   // null: closed · 'new' · a document to edit
   const [editing, setEditing] = useState<CarDocument | 'new' | null>(null)
   const [deleting, setDeleting] = useState<CarDocument | null>(null)
   const shown = useMemo(
-    () => [...items].filter((d) => filter === 'הכל' || d.category === filter).sort((a, b) => b.createdAt - a.createdAt),
+    () => [...items].filter((d) => filter === 'הכול' || d.category === filter).sort((a, b) => b.createdAt - a.createdAt),
     [items, filter],
   )
 
@@ -49,7 +49,7 @@ export function useCarDocuments(id: string | undefined) {
       ) : shown.length === 0 ? (
         <EmptyState
           icon={FileText}
-          title={filter === 'הכל' ? 'אין מסמכים עדיין' : `אין מסמכים בקטגוריית ${filter}`}
+          title={filter === 'הכול' ? 'עוד אין מסמכים' : `אין מסמכים בקטגוריית ${filter}`}
           subtitle="רישיון רכב, פוליסות, קבלות — צלמו פעם אחת והם תמיד בכיס"
         />
       ) : (
@@ -83,7 +83,7 @@ export function useCarDocuments(id: string | undefined) {
       <ConfirmDialog
         visible={deleting !== null}
         title="למחוק את המסמך?"
-        message={`"${deleting?.title ?? ''}" יימחק לצמיתות.`}
+        message={`"${deleting?.title ?? ''}" יימחק. אי אפשר לשחזר.`}
         confirmLabel="מחיקה"
         destructive
         onCancel={() => setDeleting(null)}

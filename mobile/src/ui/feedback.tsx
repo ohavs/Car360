@@ -6,11 +6,11 @@ import { navHidden, TabInset } from './chrome'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { haptic } from '../lib/haptics'
 import { useTheme } from '../theme/ThemeProvider'
-import type { Colors } from '../theme/palettes'
+import { readableOn, type Colors } from '../theme/palettes'
 import { radius, space } from '../theme/tokens'
 import { Touchable } from './Pressable'
 import { Text } from './Text'
-import { fixed } from '../theme/fixed'
+import { rippleOn } from '../theme/fixed'
 
 /* ------------------------------- Snackbar ------------------------------- */
 
@@ -69,7 +69,10 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
           >
             {(() => {
               const [Icon, tone] = icons[snack.tone ?? 'info']
-              return <Icon size={20} color={snack.tone === 'info' || !snack.tone ? colors.surface : colors[tone]} strokeWidth={2.2} />
+              // the bar is inverted (ink on paper turned around), so a tone made for
+              // the page is pulled toward the bar's text until it reads there
+              const color = snack.tone === 'info' || !snack.tone ? colors.surface : readableOn(colors[tone], colors.onSurface, colors.surface)
+              return <Icon size={20} color={color} strokeWidth={2.2} />
             })()}
             <Text variant="label" style={[styles.message, { color: colors.surface }]}>
               {snack.message}
@@ -127,7 +130,7 @@ export function FAB({
         }}
         accessibilityRole="button"
         accessibilityLabel={label}
-        rippleColor={fixed.rippleOnFill}
+        rippleColor={rippleOn(colors.onBrand)}
         style={[styles.fab, { backgroundColor: colors.brand }, extended && styles.fabExtended]}
       >
         <Icon size={24} color={colors.onBrand} strokeWidth={2.2} />

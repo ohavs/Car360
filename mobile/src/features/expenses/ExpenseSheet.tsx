@@ -85,7 +85,7 @@ export function ExpenseSheet({ car, expense, onClose }: { car: Car; expense?: Ex
       onSave={save}
       onDelete={expense ? remove : undefined}
       deleteTitle="למחוק את ההוצאה?"
-      deleteMessage={`${categoryLabel(start.category, car)} מ-${formatDate(start.date)} תימחק.`}
+      deleteMessage={`ההוצאה "${categoryLabel(start.category, car)}" מ-${formatDate(start.date)} תימחק. אי אפשר לשחזר.`}
     >
       <TileStrip
         tiles={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: categoryLabel(c, car) }))}

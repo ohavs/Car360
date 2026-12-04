@@ -75,7 +75,7 @@ export function useReminderOpener(cars: Car[], customs: CustomReminder[], active
     try {
       await saveRecord('reminders', { ...custom, done: true, doneAt: todayISO(), updatedAt: Date.now() })
       haptic.medium()
-      snack(`"${custom.title}" בוצע`, {
+      snack(`"${custom.title}" סומן כבוצע`, {
         tone: 'success',
         action: { label: 'ביטול', onPress: () => void saveRecord('reminders', { ...custom, updatedAt: Date.now() }) },
       })

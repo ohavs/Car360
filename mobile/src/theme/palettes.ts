@@ -214,14 +214,28 @@ export function mix(a: string, b: string, amount: number): string {
   return toHex([ar * amount + br * (1 - amount), ag * amount + bg * (1 - amount), ab * amount + bb * (1 - amount)])
 }
 
-/** readable text colour on top of `hex` */
-export function contrastOn(hex: string): string {
+function luminance(hex: string): number {
   const [r, g, b] = parseHex(hex).map((v) => {
     const c = v / 255
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
   })
-  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
-  return luminance > 0.4 ? '#0b1120' : '#ffffff'
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** WCAG contrast ratio between two opaque hex colours (1..21) */
+export function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+/** readable text colour on top of `hex` */
+export function contrastOn(hex: string): string {
+  return contrast(hex, '#ffffff') >= contrast(hex, '#0b1120') ? '#ffffff' : '#0b1120'
+}
+
+/** true for a colour that white text would not read on */
+export function isLight(hex: string): boolean {
+  return luminance(hex) > 0.4
 }
 
 export function hslToHex(h: number, s: number, l: number): string {
@@ -233,13 +247,26 @@ export function hslToHex(h: number, s: number, l: number): string {
   return toHex([(r + m) * 255, (g + m) * 255, (b + m) * 255])
 }
 
-/** The palette with a personal accent replacing its vivid (brand) tone. */
+/** `color` pulled toward `toward` in small steps until it reads on `bg`
+ *  (3:1, WCAG for icons and large text). */
+export function readableOn(color: string, bg: string, toward: string): string {
+  let out = color
+  for (let step = 1; step <= 14 && contrast(out, bg) < 3; step++) out = mix(toward, color, step * 0.07)
+  return out
+}
+
+/** The palette with a personal accent replacing its vivid (brand) tone.
+ *  The accent is used as text and as icons on the page, so a hue that is too
+ *  close to the page (a deep indigo on the dark theme, a pale amber on the
+ *  light one) is pulled toward the ink until it reads (3:1, WCAG for icons
+ *  and large text). */
 export function withAccent(colors: Colors, accent: string | null): Colors {
   if (!accent) return colors
+  const brand = readableOn(readableOn(accent, colors.surface, colors.onSurface), colors.background, colors.onSurface)
   return {
     ...colors,
-    brand: accent,
-    onBrand: contrastOn(accent),
-    brandContainer: mix(accent, colors.surface, 0.16),
+    brand,
+    onBrand: contrastOn(brand),
+    brandContainer: mix(brand, colors.surface, 0.16),
   }
 }
