@@ -1,18 +1,24 @@
 import { ChevronDown } from 'lucide-react-native'
-import { useState, type ReactNode } from 'react'
-import { StyleSheet } from 'react-native'
-import Animated, { FadeIn, LinearTransition, useAnimatedStyle, withSpring } from 'react-native-reanimated'
+import { useEffect, useState, type ReactNode } from 'react'
+import { StyleSheet, View } from 'react-native'
+import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { haptic } from '../lib/haptics'
 import { readPref, writePref } from '../lib/storage'
 import { useTheme } from '../theme/ThemeProvider'
-import { space, spring } from '../theme/tokens'
+import { motion, space } from '../theme/tokens'
 import { Touchable } from './Pressable'
 import { Text } from './Text'
+
+/** an even ease, no overshoot: a section opening is a drawer, not a ball */
+const FOLD = { duration: motion.standard, easing: Easing.bezier(0.2, 0, 0, 1) }
 
 /**
  * A titled section that folds away. Whether it is open is remembered on the
  * device under `storeKey`, so the screen comes back the way it was left.
  * `forceOpen` opens it from outside (arriving at it from a link).
+ *
+ * The body's height is measured and eased between 0 and that height, so the
+ * sections under it move down and up with it instead of jumping into place.
  */
 export function CollapsibleSection({
   title,
@@ -28,27 +34,44 @@ export function CollapsibleSection({
   const { colors } = useTheme()
   const key = `section:${storeKey}`
   const [open, setOpen] = useState<boolean>(() => !!forceOpen || readPref(key, true))
+  // the body is built the first time it opens, and kept after that
+  const [built, setBuilt] = useState(open)
   // opened from outside only on the change; a later tap may still fold it
   const [wasForced, setWasForced] = useState(forceOpen)
   if (forceOpen !== wasForced) {
     setWasForced(forceOpen)
     if (forceOpen && !open) {
       setOpen(true)
+      setBuilt(true)
       writePref(key, true)
     }
   }
-  const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: withSpring(open ? '0deg' : '90deg', spring.snap) }] }), [open])
+
+  const progress = useSharedValue(open ? 1 : 0)
+  // the body's natural height; -1 until it has been laid out once
+  const height = useSharedValue(-1)
+  useEffect(() => {
+    progress.value = withTiming(open ? 1 : 0, FOLD)
+  }, [open, progress])
+
+  const body = useAnimatedStyle(() => {
+    // nothing to show until the body has been measured (one frame)
+    if (height.value < 0) return { height: 0, opacity: 0 }
+    return {
+      height: height.value * progress.value,
+      opacity: interpolate(progress.value, [0, 0.6, 1], [0, 0.4, 1]),
+    }
+  })
+  const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: `${progress.value * -90 + 90}deg` }] }))
 
   return (
-    <Animated.View
-      layout={LinearTransition.springify().stiffness(spring.glide.stiffness).damping(spring.glide.damping)}
-      style={styles.root}
-    >
+    <View style={styles.root}>
       <Touchable
         borderless
         onPress={() => {
           haptic.light()
           const next = !open
+          if (next) setBuilt(true)
           setOpen(next)
           writePref(key, next)
         }}
@@ -64,17 +87,25 @@ export function CollapsibleSection({
           <ChevronDown size={18} color={colors.muted} strokeWidth={2.2} />
         </Animated.View>
       </Touchable>
-      {open ? (
-        <Animated.View entering={FadeIn.duration(180)} style={styles.body}>
-          {children}
-        </Animated.View>
-      ) : null}
-    </Animated.View>
+      <Animated.View style={[styles.clip, body]} pointerEvents={open ? 'auto' : 'none'}>
+        {built ? (
+          // laid out at its full height whatever the clip shows, so it can be measured
+          <View
+            style={styles.body}
+            onLayout={(e) => {
+              height.value = e.nativeEvent.layout.height
+            }}
+          >
+            {children}
+          </View>
+        ) : null}
+      </Animated.View>
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
-  root: { gap: space.sm },
+  root: {},
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -83,5 +114,7 @@ const styles = StyleSheet.create({
     marginTop: space.sm,
   },
   title: { flex: 1, letterSpacing: 0.5 },
-  body: { gap: space.md },
+  clip: { overflow: 'hidden' },
+  // the gap under the header lives inside the clip, so a folded section leaves none
+  body: { position: 'absolute', top: 0, left: 0, right: 0, gap: space.md, paddingTop: space.sm },
 })

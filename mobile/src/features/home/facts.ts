@@ -34,7 +34,7 @@ export function useTileFacts({
     // the soonest end among the policies in force is when something must be done
     let end = ''
     for (const p of insurances.items) if (p.endDate && p.endDate >= today && (!end || p.endDate < end)) end = p.endDate
-    if (!end) return { text: 'אין ביטוח בתוקף', tone: 'danger' }
+    if (!end) return { text: 'אין בתוקף', tone: 'danger' }
     return { text: `עד ${formatDate(end)}`, tone: daysUntil(end) <= 30 ? 'warning' : 'muted' }
   }, [insurances.items, insurances.loading])
 

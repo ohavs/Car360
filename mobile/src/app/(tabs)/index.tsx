@@ -171,7 +171,7 @@ export default function HomeScreen() {
             />
             <NavTile icon={FileText} label="מסמכים" detail={facts.documents} onPress={() => router.push(`/car/${activeCar.id}/documents`)} />
             <NavTile icon={BarChart3} label="הוצאות" detail={facts.expenses} onPress={() => router.push(`/car/${activeCar.id}/expenses`)} />
-            <NavTile icon={LifeBuoy} label="תא כפפות" detail="ביטוח, רישיון וחירום" onPress={() => router.push(`/car/${activeCar.id}/glovebox`)} />
+            <NavTile icon={LifeBuoy} label="תא כפפות" detail="מסמכים לדרך" onPress={() => router.push(`/car/${activeCar.id}/glovebox`)} />
             <NavTile
               icon={FileSearch}
               label="דוח רכב"

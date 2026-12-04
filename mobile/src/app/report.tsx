@@ -25,7 +25,7 @@ import { buildVehicleReport, firstString, isEmpty, reportCache, type VehicleRepo
 import { useGarage } from '../data/CarsProvider'
 import { readPref, writePref } from '../lib/storage'
 import { useTheme } from '../theme/ThemeProvider'
-import { space } from '../theme/tokens'
+import { badge, radius, space } from '../theme/tokens'
 import {
   Appear,
   AppBar,
@@ -336,7 +336,7 @@ const styles = StyleSheet.create({
   hero: { gap: space.md },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg },
-  sectionIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  sectionIcon: { width: badge.sm + 4, height: badge.sm + 4, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   flipped: { transform: [{ rotate: '180deg' }] },
   row: {
     flexDirection: 'row',

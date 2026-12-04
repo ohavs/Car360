@@ -3,7 +3,7 @@ import { Children, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { Colors } from '../theme/palettes'
 import { useTheme } from '../theme/ThemeProvider'
-import { icon, radius, space } from '../theme/tokens'
+import { badge, icon, radius, space } from '../theme/tokens'
 import { Touchable } from './Pressable'
 import { Text } from './Text'
 
@@ -51,6 +51,9 @@ export function NavTile({
   onPress: () => void
 }) {
   const { colors } = useTheme()
+  // a tile that warns carries the warning on its badge too
+  const tint = tone === 'danger' ? colors.dangerContainer : tone === 'warning' ? colors.warningContainer : colors.surfaceContainer
+  const ink = tone === 'danger' ? colors.danger : tone === 'warning' ? colors.warning : colors.onSurface
   return (
     <Touchable
       large
@@ -59,13 +62,15 @@ export function NavTile({
       accessibilityLabel={detail ? `${label}, ${detail}` : label}
       style={[styles.tile, { backgroundColor: colors.surface, borderColor: colors.outline }]}
     >
-      <Icon size={icon.lg} color={colors.onSurface} strokeWidth={1.9} />
+      <View style={[styles.badge, { backgroundColor: tint }]}>
+        <Icon size={icon.md} color={ink} strokeWidth={2} />
+      </View>
       <View style={styles.text}>
-        <Text variant="label" numberOfLines={1}>
+        <Text variant="label" numberOfLines={1} style={styles.center}>
           {label}
         </Text>
         {detail ? (
-          <Text variant="caption" tone={tone} numberOfLines={2}>
+          <Text variant="caption" tone={tone} numberOfLines={1} style={styles.center}>
             {detail}
           </Text>
         ) : null}
@@ -78,14 +83,23 @@ const styles = StyleSheet.create({
   grid: { gap: space.sm },
   row: { flexDirection: 'row', gap: space.sm },
   cell: { flex: 1 },
+  // as tall as what it holds: badge, label, one line of detail
   tile: {
     flex: 1,
-    minHeight: 96,
     borderRadius: radius.card,
     borderWidth: StyleSheet.hairlineWidth,
-    padding: space.md,
-    justifyContent: 'space-between',
+    paddingVertical: space.md,
+    paddingHorizontal: space.sm,
+    alignItems: 'center',
     gap: space.sm,
   },
-  text: { gap: 2 },
+  badge: {
+    width: badge.md,
+    height: badge.md,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  text: { alignSelf: 'stretch', alignItems: 'center', gap: 1 },
+  center: { textAlign: 'center' },
 })

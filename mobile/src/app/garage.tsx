@@ -8,6 +8,7 @@ import { formatDate, formatPlate, todayISO } from '@shared/utils'
 import { useGarage } from '../data/CarsProvider'
 import { deleteCar, patchCar } from '../data/mutations'
 import { useAuth } from '../features/auth/AuthProvider'
+import { TOUCH } from '../theme/tokens'
 import { AppBar, Button, Card, CarThumb, ConfirmDialog, EmptyState, IconButton, ListItem, Screen, SectionHeader, Text, useSnackbar } from '../ui'
 
 /** The garage: order the cars, archive one that was sold (its history stays),
@@ -53,20 +54,21 @@ export default function GarageScreen() {
               onPress={() => router.push(`/car/${car.id}`)}
               trailing={
                 <View style={styles.actions}>
-                  <IconButton icon={ArrowUp} label="למעלה" onPress={() => i > 0 && move(i, -1)} />
-                  <IconButton icon={ArrowDown} label="למטה" onPress={() => i < active.length - 1 && move(i, 1)} />
+                  {/* only the moves that can happen; the slot keeps the column even */}
+                  {i > 0 ? <IconButton icon={ArrowUp} label="למעלה" onPress={() => move(i, -1)} /> : <View style={styles.slot} />}
+                  {i < active.length - 1 ? <IconButton icon={ArrowDown} label="למטה" onPress={() => move(i, 1)} /> : <View style={styles.slot} />}
                   {car.ownerId === user?.uid && <IconButton icon={Archive} label="לארכיון" onPress={() => setArchiving(car)} />}
                 </View>
               }
             />
           ))}
+          <ListItem icon={Plus} title="רכב נוסף" onPress={() => router.push('/car/new')} />
         </Card>
       )}
-      <Button label="רכב נוסף" icon={Plus} variant="outlined" onPress={() => router.push('/car/new')} />
 
       {archived.length > 0 && (
         <>
-          <SectionHeader title="ארכיון — נמכרו או יצאו משימוש" />
+          <SectionHeader title="ארכיון · נמכרו או יצאו משימוש" />
           <Card padded={false}>
             {archived.map((car) => (
               <ListItem
@@ -89,7 +91,7 @@ export default function GarageScreen() {
             ))}
           </Card>
           <Text variant="caption" tone="muted">
-            רכב בארכיון לא מופיע בבית ולא שולח תזכורות, אבל כל ההיסטוריה שלו נשמרת — לדרכון, לדוחות ולמכירה.
+            רכב בארכיון לא מופיע בבית ולא שולח תזכורות, אבל כל ההיסטוריה שלו נשמרת: לדרכון, לדוחות ולמכירה.
           </Text>
         </>
       )}
@@ -125,4 +127,5 @@ export default function GarageScreen() {
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row' },
+  slot: { width: TOUCH },
 })

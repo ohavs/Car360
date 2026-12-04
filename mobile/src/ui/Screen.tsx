@@ -1,11 +1,12 @@
-import { useRouter } from 'expo-router'
+import { useFocusEffect, useRouter } from 'expo-router'
 import { ArrowRight } from 'lucide-react-native'
-import { createContext, useContext, useState, type ReactNode, type Ref } from 'react'
+import { createContext, useCallback, useContext, useState, type ReactNode, type Ref } from 'react'
 import { RefreshControl, StyleSheet, View } from 'react-native'
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '../theme/ThemeProvider'
-import { space } from '../theme/tokens'
+import { motion, space } from '../theme/tokens'
 import { reportScroll, TabInset } from './chrome'
 import { IconButton } from './IconButton'
 import { Text } from './Text'
@@ -78,9 +79,20 @@ export function Screen({
   const [openedAt] = useState(() => Date.now())
   // on a tab screen the content scrolls under the floating pill
   const tabInset = useContext(TabInset)
+  // a tab fades in each time it is arrived at; it starts part-way, so even a
+  // missed frame never shows an empty screen
+  const shown = useSharedValue(1)
+  useFocusEffect(
+    useCallback(() => {
+      if (!tabInset) return
+      shown.set(0.35)
+      shown.set(withTiming(1, { duration: motion.fast }))
+    }, [tabInset, shown]),
+  )
+  const fade = useAnimatedStyle(() => ({ opacity: shown.value }))
   return (
     <ScreenOpenedAt.Provider value={openedAt}>
-      <View style={[styles.root, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+      <Animated.View style={[styles.root, { backgroundColor: colors.background, paddingTop: insets.top }, fade]}>
         {header}
         {/* keeps the focused field above the keyboard, with room for its error line */}
         <KeyboardAwareScrollView
@@ -105,7 +117,7 @@ export function Screen({
           {children}
         </KeyboardAwareScrollView>
         {fab}
-      </View>
+      </Animated.View>
     </ScreenOpenedAt.Provider>
   )
 }

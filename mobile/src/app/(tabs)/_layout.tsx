@@ -44,8 +44,11 @@ export default function TabsLayout() {
       tabBar={(props) => <TabBar {...props} />}
       // back from any tab returns home; back on home leaves the app
       backBehavior="firstRoute"
-      // no sideways slide between tabs: tabs are places, not a timeline
-      screenOptions={{ headerShown: false, animation: 'fade' }}
+      // no sideways slide between tabs: tabs are places, not a timeline. The
+      // navigator's own fade runs on the native driver and could leave a
+      // detached tab at opacity 0 (a blank screen); each tab fades itself in
+      // (see Screen) instead
+      screenOptions={{ headerShown: false, animation: 'none' }}
       // arriving at a tab (or back at it from a pushed screen) shows the pill
       screenListeners={{ focus: resetChrome }}
     >
