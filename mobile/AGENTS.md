@@ -18,7 +18,8 @@ npx expo export --platform android         # full JS bundle — catches unresolv
 npx expo prebuild --platform android       # generate android/ to inspect native output
 ```
 
-Run typecheck and lint before declaring any task done. The APK itself is built by
+Run typecheck and lint before declaring any task done. **Every finished update is pushed to `main`** (standing permission from the owner,
+see the root `CLAUDE.md`), so it reaches the phone as a stable release. The APK itself is built by
 `.github/workflows/android.yml` (Gradle, no EAS): pushes to `main` publish a stable
 GitHub Release, pushes to any other branch a beta pre-release.
 
