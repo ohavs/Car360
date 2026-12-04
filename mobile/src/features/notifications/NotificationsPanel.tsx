@@ -3,18 +3,18 @@ import { BellOff, BellRing, Stethoscope } from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native'
 import { LEAD_OPTIONS, PREF_LABELS } from '@shared/notifyPrefs'
 import { space } from '../../theme/tokens'
-import { Card, ListItem, SectionHeader, Select, TimeField } from '../../ui'
+import { Card, FieldGroup, ListItem, SectionHeader, Text, TileStrip, TimeField } from '../../ui'
 import { useNotifications } from './NotificationsProvider'
 
 const OPTIONS = LEAD_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))
 
-/** Settings: how far ahead to alert per type, at what time, and the check-up. */
+/** Settings: at what time, how far ahead per type (a strip of tiles each), and the check-up. */
 export function NotificationsPanel() {
   const { permission, requestPermission, prefs, setPrefs, time, setTime, scheduledCount } = useNotifications()
   const router = useRouter()
 
   return (
-    <View>
+    <View style={styles.root}>
       <SectionHeader title="התראות" />
       <Card padded={false}>
         {permission === 'granted' ? (
@@ -39,22 +39,25 @@ export function NotificationsPanel() {
           onPress={() => router.push('/notifications')}
         />
       </Card>
-      <Card style={styles.prefs}>
-        <TimeField label="שעת ההתראה" value={time} onChange={(t) => setTime(t || time)} hint="תזכורת עם שעה משלה תקפוץ בשעה שלה" />
+      <FieldGroup title="מתי להתריע">
+        <TimeField variant="row" label="שעת ההתראה" value={time} onChange={(t) => setTime(t || time)} />
         {PREF_LABELS.map(({ key, label }) => (
-          <Select
-            key={key}
-            label={label}
-            value={String(prefs[key])}
-            options={OPTIONS}
-            onChange={(v) => setPrefs({ ...prefs, [key]: Number(v) })}
-          />
+          <View key={key} style={styles.pref}>
+            <Text variant="label" tone="onSurfaceVariant">
+              {label}
+            </Text>
+            <TileStrip tiles={OPTIONS} selected={String(prefs[key])} onSelect={(v) => setPrefs({ ...prefs, [key]: Number(v) })} bleed={false} />
+          </View>
         ))}
-      </Card>
+      </FieldGroup>
+      <Text variant="caption" tone="muted">
+        תזכורת עם שעה משלה תקפוץ בשעה שלה
+      </Text>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  prefs: { gap: space.lg, marginTop: space.md },
+  root: { gap: space.md },
+  pref: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.sm },
 })

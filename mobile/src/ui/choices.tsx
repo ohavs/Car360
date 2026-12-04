@@ -1,6 +1,6 @@
 import { Check, type LucideIcon } from 'lucide-react-native'
-import { useEffect } from 'react'
-import { I18nManager, ScrollView, StyleSheet, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { I18nManager, StyleSheet, View } from 'react-native'
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
 import { haptic } from '../lib/haptics'
 import { useTheme } from '../theme/ThemeProvider'
@@ -82,9 +82,12 @@ export interface ChoiceOption<T extends string> {
   icon?: LucideIcon
 }
 
-/** 2–4 mutually exclusive options, all visible, one tap — instead of a
- *  dropdown that hides them. */
-export function SegmentedButtons<T extends string>({
+/**
+ * 2–4 mutually exclusive options, all visible, one tap. The chosen one is an
+ * ink thumb that slides to the new option on the SNAP spring, rather than
+ * jumping.
+ */
+export function ModeSwitch<T extends string>({
   value,
   onChange,
   options,
@@ -97,13 +100,31 @@ export function SegmentedButtons<T extends string>({
   label: string
 }) {
   const { colors } = useTheme()
+  const [width, setWidth] = useState(0)
+  const index = Math.max(0, options.findIndex((o) => o.value === value))
+  const segment = width > 0 ? (width - 2 * SWITCH_PAD) / options.length : 0
+  const x = useSharedValue(index)
+  useEffect(() => {
+    x.value = withSpring(index, spring.snap)
+  }, [index, x])
+  const direction = I18nManager.isRTL ? -1 : 1
+  const thumb = useAnimatedStyle(() => ({ width: segment, transform: [{ translateX: direction * x.value * segment }] }))
+
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.segments, { borderColor: colors.outline }]}>
-      {options.map((o, i) => {
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      style={[styles.switch, { backgroundColor: colors.surfaceContainer }]}
+    >
+      {segment > 0 && <Animated.View style={[styles.switchThumb, { backgroundColor: colors.primary }, thumb]} />}
+      {options.map((o) => {
         const active = o.value === value
+        const tint = active ? colors.onPrimary : colors.onSurfaceVariant
         return (
           <Touchable
             key={o.value}
+            borderless
             onPress={() => {
               if (active) return
               haptic.light()
@@ -112,18 +133,10 @@ export function SegmentedButtons<T extends string>({
             accessibilityRole="radio"
             accessibilityState={{ selected: active }}
             accessibilityLabel={o.label}
-            style={[
-              styles.segment,
-              i > 0 && { borderStartWidth: 1, borderStartColor: colors.outline },
-              active && { backgroundColor: colors.brandContainer },
-            ]}
+            style={styles.switchOption}
           >
-            {active ? (
-              <Check size={16} color={colors.onSurface} strokeWidth={2.6} />
-            ) : o.icon ? (
-              <o.icon size={16} color={colors.onSurfaceVariant} strokeWidth={2} />
-            ) : null}
-            <Text variant="label" tone={active ? 'onSurface' : 'onSurfaceVariant'} numberOfLines={1}>
+            {o.icon ? <o.icon size={16} color={tint} strokeWidth={2.2} /> : null}
+            <Text variant="label" numberOfLines={1} style={{ color: tint }}>
               {o.label}
             </Text>
           </Touchable>
@@ -132,6 +145,8 @@ export function SegmentedButtons<T extends string>({
     </View>
   )
 }
+
+const SWITCH_PAD = 4
 
 /* -------------------------------- Chips -------------------------------- */
 
@@ -176,36 +191,10 @@ export function Chip({
   )
 }
 
-/** A horizontally scrolling row of single-choice filter chips. */
-export function FilterChips<T extends string>({
-  value,
-  onChange,
-  options,
-}: {
-  value: T
-  onChange: (value: T) => void
-  options: ChoiceOption<T>[]
-}) {
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-      {options.map((o) => (
-        <Chip key={o.value} label={o.label} icon={o.icon} selected={o.value === value} onPress={() => onChange(o.value)} />
-      ))}
-    </ScrollView>
-  )
-}
-
-/** Radio indicator for option lists. */
-export function Radio({ selected }: { selected: boolean }) {
-  const { colors } = useTheme()
-  return (
-    <View style={[styles.radio, { borderColor: selected ? colors.brand : colors.muted }]}>
-      {selected && <View style={[styles.radioDot, { backgroundColor: colors.brand }]} />}
-    </View>
-  )
-}
-
 const styles = StyleSheet.create({
+  switch: { height: 48, flexDirection: 'row', borderRadius: radius.full, padding: SWITCH_PAD },
+  switchThumb: { position: 'absolute', top: SWITCH_PAD, bottom: SWITCH_PAD, start: SWITCH_PAD, borderRadius: radius.full },
+  switchOption: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs },
   disabled: {
     opacity: 0.4,
   },
@@ -222,21 +211,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segments: {
-    flexDirection: 'row',
-    borderWidth: 1,
-    borderRadius: radius.full,
-    overflow: 'hidden',
-    minHeight: 44,
-  },
-  segment: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs,
-    paddingHorizontal: space.sm,
-  },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -249,18 +223,5 @@ const styles = StyleSheet.create({
   chipRow: {
     gap: space.sm,
     paddingHorizontal: space.lg,
-  },
-  radio: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioDot: {
-    width: 11,
-    height: 11,
-    borderRadius: 6,
   },
 })

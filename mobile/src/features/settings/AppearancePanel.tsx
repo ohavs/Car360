@@ -5,7 +5,7 @@ import { haptic } from '../../lib/haptics'
 import { ACCENT_PRESETS, hslToHex, PALETTES } from '../../theme/palettes'
 import { useTheme, type ThemeMode } from '../../theme/ThemeProvider'
 import { radius, space } from '../../theme/tokens'
-import { Card, HueSlider, SegmentedButtons, Text, Touchable } from '../../ui'
+import { Card, HueSlider, ModeSwitch, Text, Touchable } from '../../ui'
 
 /** Settings → "מראה": light/dark, palette and a personal accent — all instant. */
 export function AppearancePanel() {
@@ -19,7 +19,7 @@ export function AppearancePanel() {
         <Text variant="label" tone="onSurfaceVariant">
           ערכת נושא
         </Text>
-        <SegmentedButtons<ThemeMode>
+        <ModeSwitch<ThemeMode>
           label="ערכת נושא"
           value={mode}
           onChange={setMode}
