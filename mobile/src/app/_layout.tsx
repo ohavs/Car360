@@ -121,21 +121,24 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <KeyboardProvider>
           <ThemeProvider>
-            <BottomSheetModalProvider>
-              <SnackbarProvider>
-                <AuthProvider>
-                  <CarsProvider>
-                    <RemindersProvider>
-                      <NotificationsProvider>
-                        <UpdateProvider>
+            <SnackbarProvider>
+              <AuthProvider>
+                <CarsProvider>
+                  <RemindersProvider>
+                    <NotificationsProvider>
+                      <UpdateProvider>
+                        {/* sheets are drawn where this provider is, so it sits
+                            inside every app context: anything in a sheet can
+                            read the user, the cars and the updates */}
+                        <BottomSheetModalProvider>
                           <RootNavigator />
-                        </UpdateProvider>
-                      </NotificationsProvider>
-                    </RemindersProvider>
-                  </CarsProvider>
-                </AuthProvider>
-              </SnackbarProvider>
-            </BottomSheetModalProvider>
+                        </BottomSheetModalProvider>
+                      </UpdateProvider>
+                    </NotificationsProvider>
+                  </RemindersProvider>
+                </CarsProvider>
+              </AuthProvider>
+            </SnackbarProvider>
           </ThemeProvider>
         </KeyboardProvider>
       </SafeAreaProvider>
