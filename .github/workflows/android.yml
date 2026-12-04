@@ -18,9 +18,13 @@ on:
 permissions:
   contents: write
 
+# A build that started finishes: cancelling it on every push meant that with
+# pushes closer than a build (~15 min) apart, no version was ever released.
+# GitHub keeps one waiting run per group (the newest), so a burst of pushes
+# still ends in a single build of the latest commit.
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
