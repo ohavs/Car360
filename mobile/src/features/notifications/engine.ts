@@ -7,6 +7,7 @@ import DeviceHealth from '../../../modules/device-health'
 import { readPref, writePref } from '../../lib/storage'
 import { commit } from '../../data/sync'
 import { todayISO } from '@shared/utils'
+import { fixed } from '../../theme/fixed'
 
 export const REMINDER_CHANNEL = 'reminders'
 const SNOOZE_SUFFIX = ':snooze'
@@ -29,7 +30,7 @@ export async function ensureChannels(): Promise<void> {
     description: 'טסט, ביטוחים, טיפולים ותזכורות שלכם',
     importance: Notifications.AndroidImportance.HIGH,
     vibrationPattern: [0, 220, 120, 220],
-    lightColor: '#dc2626',
+    lightColor: fixed.alert,
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
   })
   await Notifications.setNotificationChannelAsync('app-updates', {
@@ -56,7 +57,7 @@ function contentFor(n: Pick<PlannedNotification, 'title' | 'body' | 'url' | 'cus
     body: n.body,
     data: { url: n.url, customId: n.customId ?? null, carId: n.carId, source: n.source },
     categoryIdentifier: n.source === 'custom' ? 'custom-reminder' : 'reminder',
-    color: '#dc2626',
+    color: fixed.alert,
   }
 }
 

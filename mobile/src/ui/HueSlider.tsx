@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { scheduleOnRN } from 'react-native-worklets'
 import { hslToHex } from '../theme/palettes'
+import { fixed } from '../theme/fixed'
 
 const THUMB = 28
 const STOPS = [0, 60, 120, 180, 240, 300, 360]
@@ -78,7 +79,7 @@ const styles = StyleSheet.create({
     height: THUMB,
     borderRadius: THUMB / 2,
     borderWidth: 3,
-    borderColor: '#ffffff',
+    borderColor: fixed.white,
     boxShadow: '0 2px 6px rgba(0,0,0,0.35)',
   },
 })

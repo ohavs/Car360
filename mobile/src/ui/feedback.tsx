@@ -10,6 +10,7 @@ import type { Colors } from '../theme/palettes'
 import { radius, space } from '../theme/tokens'
 import { Touchable } from './Pressable'
 import { Text } from './Text'
+import { fixed } from '../theme/fixed'
 
 /* ------------------------------- Snackbar ------------------------------- */
 
@@ -126,7 +127,7 @@ export function FAB({
         }}
         accessibilityRole="button"
         accessibilityLabel={label}
-        rippleColor="rgba(255,255,255,0.22)"
+        rippleColor={fixed.rippleOnFill}
         style={[styles.fab, { backgroundColor: colors.brand }, extended && styles.fabExtended]}
       >
         <Icon size={24} color={colors.onBrand} strokeWidth={2.2} />

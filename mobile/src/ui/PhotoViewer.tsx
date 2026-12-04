@@ -11,6 +11,7 @@ import { sharePhoto } from '../data/sharePhoto'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Touchable } from './Pressable'
 import { Text } from './Text'
+import { fixed } from '../theme/fixed'
 
 /** Full-screen photos: swipe between them, pinch or double-tap to zoom (and
  *  drag around while zoomed), share, back or ✕ closes. */
@@ -54,7 +55,7 @@ export function PhotoViewer({
         </PagerView>
         <View style={[styles.top, { paddingTop: insets.top + 8 }]}>
           <Touchable borderless onPress={onClose} accessibilityLabel="סגירה" style={styles.close}>
-            <X size={22} color="#ffffff" />
+            <X size={22} color={fixed.white} />
           </Touchable>
           <Text variant="label" style={styles.title} numberOfLines={1}>
             {title}
@@ -179,7 +180,7 @@ function ZoomableImage({
 export function ViewerAction({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
   return (
     <Touchable borderless onPress={onPress} accessibilityLabel={label} style={styles.close}>
-      <Icon size={20} color="#ffffff" />
+      <Icon size={20} color={fixed.white} />
     </Touchable>
   )
 }
@@ -187,7 +188,7 @@ export function ViewerAction({ icon: Icon, label, onPress }: { icon: LucideIcon;
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: fixed.black,
   },
   page: {
     flex: 1,
@@ -207,7 +208,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 12,
     paddingBottom: 8,
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    backgroundColor: fixed.overPhotoBar,
   },
   close: {
     width: 44,
@@ -215,10 +216,10 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    backgroundColor: fixed.overPhotoButton,
   },
   title: {
     flex: 1,
-    color: '#ffffff',
+    color: fixed.white,
   },
 })

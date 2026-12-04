@@ -3,6 +3,7 @@ import { StyleSheet, View, type TextInput } from 'react-native'
 import { TextField, type TextFieldProps } from './TextField'
 import { Text } from './Text'
 import { radius, space } from '../theme/tokens'
+import { fixed } from '../theme/fixed'
 
 /** Group the integer part as 15,000 and keep whatever decimal part is being typed. */
 function group(raw: string): string {
@@ -91,10 +92,10 @@ export function Plate({ plate, size = 'regular' }: { plate: string; size?: 'regu
 const styles = StyleSheet.create({
   plate: {
     alignSelf: 'center',
-    backgroundColor: '#fcd34d',
+    backgroundColor: fixed.plate.yellow,
     borderRadius: radius.sm,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.12)',
+    borderColor: fixed.plate.edge,
     paddingHorizontal: space.md,
     paddingVertical: 3,
   },
@@ -104,7 +105,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
   },
   plateText: {
-    color: '#000000',
+    color: fixed.plate.text,
     letterSpacing: 2,
   },
 })

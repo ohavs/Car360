@@ -22,6 +22,13 @@ const RAW_CONTROLS = [
   'TouchableWithoutFeedback',
 ]
 
+/** A colour written in a component skips the palette: it stays the same in
+ *  dark mode and in every palette. Colours live in src/theme only. */
+const COLOR_LITERAL = {
+  selector: 'Literal[value=/^(#[0-9a-fA-F]{3,8}|rgba?\\(|hsla?\\()/]',
+  message: 'Use a palette colour (useTheme) or a named one from src/theme/fixed.ts.',
+}
+
 module.exports = defineConfig([
   expoConfig,
   {
@@ -33,6 +40,13 @@ module.exports = defineConfig([
     files: ['scripts/**', 'plugins/**', 'app.config.ts'],
     rules: {
       'expo/no-dynamic-env-var': 'off',
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/theme/**'],
+    rules: {
+      'no-restricted-syntax': ['error', COLOR_LITERAL],
     },
   },
   {

@@ -2,6 +2,7 @@ import { Pressable as RNPressable, type PressableProps, type StyleProp, type Vie
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
 import { useTheme } from '../theme/ThemeProvider'
 import { pressScale, spring } from '../theme/tokens'
+import { fixed } from '../theme/fixed'
 
 const AnimatedPressable = Animated.createAnimatedComponent(RNPressable)
 
@@ -49,7 +50,7 @@ function RippleTouchable({
   ...props
 }: Omit<TouchableProps, 'feedback'> & { ripple: boolean }) {
   const { dark } = useTheme()
-  const color = rippleColor ?? (dark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.10)')
+  const color = rippleColor ?? (dark ? fixed.ripple.dark : fixed.ripple.light)
   return (
     <RNPressable
       android_ripple={disabled || !ripple ? undefined : { color, borderless, foreground: true }}

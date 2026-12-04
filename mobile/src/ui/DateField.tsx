@@ -7,10 +7,9 @@ import { haptic } from '../lib/haptics'
 import { useTheme } from '../theme/ThemeProvider'
 import { radius, space } from '../theme/tokens'
 import { Button } from './Button'
-import { Chip } from './choices'
 import { Touchable } from './Pressable'
 import { FieldTrigger } from './FieldTrigger'
-import { PressRow } from './form'
+import { PressRow, TileStrip } from './form'
 import { PickerDialog } from './PickerDialog'
 import { Text } from './Text'
 
@@ -207,12 +206,12 @@ function CalendarDialog({
   return (
     <PickerDialog visible onClose={onClose} title={title}>
       {presets && presets.length > 0 && (
-        <View style={styles.presets}>
-          {presets.map((p) => {
-            const iso = addMonths(p.months)
-            return <Chip key={p.label} label={p.label} selected={value === iso} onPress={() => onPick(iso)} />
-          })}
-        </View>
+        <TileStrip
+          tiles={presets.map((p) => ({ value: addMonths(p.months), label: p.label }))}
+          selected={value}
+          onSelect={onPick}
+          bleed={false}
+        />
       )}
 
       <View style={[styles.calendar, { backgroundColor: colors.surface, borderColor: colors.outline }]}>
@@ -250,9 +249,9 @@ function CalendarDialog({
                     setView((v) => ({ ...v, y }))
                     setYears(false)
                   }}
-                  style={[styles.year, { backgroundColor: active ? colors.brand : colors.surfaceContainer }]}
+                  style={[styles.year, { backgroundColor: active ? colors.primary : colors.surfaceContainer }]}
                 >
-                  <Text variant="label" style={{ color: active ? colors.onBrand : colors.onSurfaceVariant }}>
+                  <Text variant="label" style={{ color: active ? colors.onPrimary : colors.onSurfaceVariant }}>
                     {y}
                   </Text>
                 </Touchable>
@@ -288,12 +287,12 @@ function CalendarDialog({
                         accessibilityState={{ selected: isSelected, disabled: off }}
                         style={[
                           styles.day,
-                          isSelected && { backgroundColor: colors.brand },
-                          !isSelected && isToday && { borderWidth: 1.5, borderColor: colors.brand },
+                          isSelected && { backgroundColor: colors.primary },
+                          !isSelected && isToday && { borderWidth: 1.5, borderColor: colors.primary },
                           off && styles.off,
                         ]}
                       >
-                        <Text variant="label" style={{ color: isSelected ? colors.onBrand : colors.onSurface }}>
+                        <Text variant="label" style={{ color: isSelected ? colors.onPrimary : colors.onSurface }}>
                           {d}
                         </Text>
                       </Touchable>
@@ -432,11 +431,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  presets: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space.sm,
   },
   calendar: {
     borderRadius: radius.card,

@@ -6,6 +6,7 @@ import { ACCENT_PRESETS, hslToHex, PALETTES } from '../../theme/palettes'
 import { useTheme, type ThemeMode } from '../../theme/ThemeProvider'
 import { radius, space } from '../../theme/tokens'
 import { Card, HueSlider, ModeSwitch, Text, Touchable } from '../../ui'
+import { fixed } from '../../theme/fixed'
 
 /** Settings → "מראה": light/dark, palette and a personal accent — all instant. */
 export function AppearancePanel() {
@@ -62,7 +63,7 @@ export function AppearancePanel() {
                   <View style={[styles.swatchQuarter, { backgroundColor: p.preview[1] }]} />
                   {active && (
                     <View style={styles.swatchCheck}>
-                      <Check size={12} color="#000000" strokeWidth={3} />
+                      <Check size={12} color={fixed.black} strokeWidth={3} />
                     </View>
                   )}
                 </View>
@@ -107,7 +108,7 @@ export function AppearancePanel() {
               accessibilityState={{ selected: accent === c }}
               style={[styles.accent, { backgroundColor: c, borderColor: accent === c ? colors.onSurface : 'transparent' }]}
             >
-              {accent === c && <Check size={16} color="#ffffff" strokeWidth={3} />}
+              {accent === c && <Check size={16} color={fixed.white} strokeWidth={3} />}
             </Touchable>
           ))}
         </View>
@@ -172,7 +173,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#ffffff',
+    backgroundColor: fixed.white,
     alignItems: 'center',
     justifyContent: 'center',
   },

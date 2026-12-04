@@ -14,6 +14,7 @@ import { PhotoViewer } from './PhotoViewer'
 import { Touchable } from './Pressable'
 import { PickerDialog } from './PickerDialog'
 import { Text } from './Text'
+import { fixed } from '../theme/fixed'
 
 /** Attached photos: tap to view, ✕ to remove (after asking), + to add from
  *  the camera or the gallery. Photos stay local until the form is saved. */
@@ -77,7 +78,7 @@ export function PhotoStrip({
                 hitSlop={8}
                 style={styles.remove}
               >
-                <X size={12} color="#ffffff" strokeWidth={3} />
+                <X size={12} color={fixed.white} strokeWidth={3} />
               </Touchable>
             )}
           </View>
@@ -229,7 +230,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: fixed.overPhoto,
     alignItems: 'center',
     justifyContent: 'center',
   },

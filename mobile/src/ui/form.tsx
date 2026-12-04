@@ -401,6 +401,8 @@ export function TileStrip<T extends string>({
             key={t.value}
             onPress={() => onSelect(t.value)}
             disabled={readOnly}
+            // 40 high, 48 to the finger
+            hitSlop={4}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             style={[

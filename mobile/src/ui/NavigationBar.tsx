@@ -8,6 +8,7 @@ import { radius, spring } from '../theme/tokens'
 import { NAV_HEIGHT, NAV_MARGIN, navHidden } from './chrome'
 import { Touchable } from './Pressable'
 import { Text } from './Text'
+import { fixed } from '../theme/fixed'
 
 export interface NavItem {
   key: string
@@ -153,7 +154,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     // a floating thing casts a shadow; the content below stays readable
     elevation: 10,
-    shadowColor: '#000',
+    shadowColor: fixed.shadow,
     shadowOpacity: 0.16,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
