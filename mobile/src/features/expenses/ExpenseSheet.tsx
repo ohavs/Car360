@@ -1,12 +1,10 @@
-import { Trash2 } from 'lucide-react-native'
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
 import type { Car, ExpenseCategory, ExpenseRecord } from '@shared/types'
-import { formatDate, newId, todayISO } from '@shared/utils'
+import { agoLabel, formatDate, formatNumber, newId, todayISO } from '@shared/utils'
 import { deleteRecord, recordOdometer, saveRecord } from '../../data/mutations'
-import { space } from '../../theme/tokens'
-import { Button, ConfirmDialog, DateField, FilterChips, NumberField, Sheet, TextField, useSnackbar } from '../../ui'
 import { isDirty } from '../../lib/dirty'
+import { DateField, FieldGroup, InputRow, NumberCell, PairRow, Text, TileStrip, useSnackbar } from '../../ui'
+import { FormSheet, useSaver, useLocalSheet } from '../forms/FormSheet'
 
 export const EXPENSE_CATEGORIES: ExpenseCategory[] = ['דלק', 'חניה', 'כביש אגרה', 'דוח', 'שטיפה', 'אחר']
 
@@ -14,25 +12,27 @@ export const EXPENSE_CATEGORIES: ExpenseCategory[] = ['דלק', 'חניה', 'כ�
 export const isElectric = (car: Car) => /חשמל/.test(car.fuelType ?? '')
 export const categoryLabel = (c: ExpenseCategory, car: Car) => (c === 'דלק' && isElectric(car) ? 'טעינה' : c)
 
-/** Add or edit a running cost: fuel/charging, parking, tolls, fines, washes. */
+/**
+ * Add or edit a running cost: fuel/charging, parking, tolls, fines, washes.
+ * The kind as tiles, then one box: how much, when, and the odometer.
+ */
 export function ExpenseSheet({ car, expense, onClose }: { car: Car; expense?: ExpenseRecord; onClose: () => void }) {
   const snack = useSnackbar()
+  const sheet = useLocalSheet(onClose)
   const electric = isElectric(car)
   const [start] = useState<ExpenseRecord>(
     () => expense ?? { id: newId(), carId: car.id, category: 'דלק', date: todayISO(), amount: 0, createdAt: 0, updatedAt: 0 },
   )
   const [draft, setDraft] = useState(start)
   const [error, setError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [confirming, setConfirming] = useState(false)
+  const { saving, run } = useSaver()
   const dirty = isDirty(draft, start)
   const set = (patch: Partial<ExpenseRecord>) => setDraft((d) => ({ ...d, ...patch }))
   const fuel = draft.category === 'דלק'
 
-  const save = async () => {
+  const save = () => {
     if (!draft.amount || draft.amount <= 0) return setError('כמה זה עלה?')
-    setSaving(true)
-    try {
+    void run(async () => {
       const now = Date.now()
       const rec: ExpenseRecord = {
         ...draft,
@@ -44,135 +44,137 @@ export function ExpenseSheet({ car, expense, onClose }: { car: Car; expense?: Ex
       await saveRecord('expenses', rec)
       await recordOdometer(car, rec.odometer, rec.date)
       snack(expense ? 'ההוצאה עודכנה' : 'ההוצאה נשמרה', { tone: 'success' })
-      onClose()
-    } catch {
-      snack('השמירה נכשלה — בדקו את החיבור ונסו שוב', { tone: 'error' })
-    } finally {
-      setSaving(false)
-    }
+      sheet.close()
+    })
   }
 
-  const remove = async () => {
-    setConfirming(false)
-    try {
+  const remove = () =>
+    void run(async () => {
       await deleteRecord('expenses', start)
       snack('ההוצאה נמחקה', { tone: 'info' })
-      onClose()
-    } catch {
-      snack('המחיקה נכשלה — בדקו את החיבור ונסו שוב', { tone: 'error' })
-    }
-  }
+      sheet.close()
+    }, 'המחיקה נכשלה')
+
+  const amount = (
+    <NumberCell
+      label="סכום"
+      suffix="₪"
+      decimal
+      value={draft.amount || undefined}
+      onChangeValue={(v) => {
+        set({ amount: v ?? 0 })
+        setError(null)
+      }}
+    />
+  )
+  const what = categoryLabel(draft.category, car)
+  const saveLabel = [expense ? `שמירת ${what}` : `הוספת ${what}`, draft.amount ? `${formatNumber(draft.amount)} ₪` : null]
+    .filter(Boolean)
+    .join(' · ')
 
   return (
-    <Sheet
-      visible
-      onClose={onClose}
-      dirty={dirty}
+    <FormSheet
+      route={sheet}
       title={expense ? 'עריכת הוצאה' : 'הוצאה חדשה'}
-      footer={
-        <View style={styles.footer}>
-          {expense && <Button label="מחיקה" icon={Trash2} variant="dangerText" onPress={() => setConfirming(true)} />}
-          <Button label="שמירה" onPress={() => void save()} loading={saving} style={styles.flex} />
-        </View>
-      }
+      dirty={dirty}
+      saving={saving}
+      saveLabel={saveLabel}
+      saveHint={error}
+      onSave={save}
+      onDelete={expense ? remove : undefined}
+      deleteTitle="למחוק את ההוצאה?"
+      deleteMessage={`${categoryLabel(start.category, car)} מ-${formatDate(start.date)} תימחק.`}
     >
-      <FilterChips<ExpenseCategory>
-        value={draft.category}
-        onChange={(category) => set({ category })}
-        options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: categoryLabel(c, car) }))}
+      <TileStrip
+        tiles={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: categoryLabel(c, car) }))}
+        selected={draft.category}
+        onSelect={(category) => set({ category })}
       />
-      <View style={styles.row}>
-        <NumberField
-          label="סכום"
-          suffix="₪"
-          decimal
-          value={draft.amount || undefined}
-          onChangeValue={(amount) => {
-            set({ amount: amount ?? 0 })
-            setError(null)
-          }}
-          error={error}
-          style={styles.flex}
-        />
-        {fuel && (
-          <NumberField
-            label={electric ? 'כמות' : 'ליטרים'}
-            suffix={electric ? 'קוט״ש' : 'ל׳'}
-            decimal
-            value={draft.quantity}
-            onChangeValue={(quantity) => set({ quantity })}
-            style={styles.flex}
-          />
+      <FieldGroup>
+        {fuel ? (
+          <PairRow>
+            {amount}
+            <NumberCell
+              label={electric ? 'כמות' : 'ליטרים'}
+              suffix={electric ? 'קוט״ש' : 'ל׳'}
+              decimal
+              value={draft.quantity}
+              onChangeValue={(quantity) => set({ quantity })}
+            />
+          </PairRow>
+        ) : (
+          amount
         )}
-      </View>
-      <View style={styles.row}>
-        <View style={styles.flex}>
-          <DateField label="תאריך" value={draft.date} onChange={(date) => set({ date: date || todayISO() })} max={todayISO()} clearable={false} />
-        </View>
-        <NumberField
+        <DateField
+          variant="row"
+          label="תאריך"
+          value={draft.date}
+          detail={agoLabel(draft.date)}
+          onChange={(date) => set({ date: date || todayISO() })}
+          max={todayISO()}
+          clearable={false}
+        />
+        <NumberCell
           label="קילומטראז׳"
           suffix="ק״מ"
           value={draft.odometer}
           onChangeValue={(odometer) => set({ odometer })}
-          hint={car.odometer ? `אחרון: ${car.odometer.toLocaleString('he-IL')}` : undefined}
-          style={styles.flex}
+          placeholder={car.odometer ? formatNumber(car.odometer) : undefined}
         />
-      </View>
-      <TextField label="הערה" value={draft.note ?? ''} onChangeText={(note) => set({ note })} />
-      <ConfirmDialog
-        visible={confirming}
-        title="למחוק את ההוצאה?"
-        message={`${categoryLabel(start.category, car)} מ-${formatDate(start.date)} תימחק.`}
-        confirmLabel="מחיקה"
-        destructive
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => void remove()}
-      />
-    </Sheet>
+      </FieldGroup>
+      <FieldGroup>
+        <InputRow label="הערה" value={draft.note ?? ''} onChangeText={(note) => set({ note })} placeholder="תחנה, חניון, מספר דוח" />
+      </FieldGroup>
+    </FormSheet>
   )
 }
 
-/** A quick new odometer reading. */
+/** A quick new odometer reading: one large number. */
 export function OdometerSheet({ car, onClose }: { car: Car; onClose: () => void }) {
   const snack = useSnackbar()
+  const sheet = useLocalSheet(onClose)
   const [km, setKm] = useState<number | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
+  const { saving, run } = useSaver()
 
-  const save = async () => {
+  const save = () => {
     if (!km) return setError('כמה מראה מד האוץ?')
-    if (car.odometer && km < car.odometer) return setError(`נמוך מהקריאה האחרונה (${car.odometer.toLocaleString('he-IL')})`)
-    setSaving(true)
-    try {
+    if (car.odometer && km < car.odometer) return setError(`נמוך מהקריאה האחרונה (${formatNumber(car.odometer)})`)
+    void run(async () => {
       await recordOdometer(car, km, todayISO())
       snack('הקילומטראז׳ עודכן', { tone: 'success' })
-      onClose()
-    } catch {
-      snack('השמירה נכשלה — בדקו את החיבור ונסו שוב', { tone: 'error' })
-    } finally {
-      setSaving(false)
-    }
+      sheet.close()
+    })
   }
 
   return (
-    <Sheet visible onClose={onClose} dirty={km !== undefined} title="עדכון קילומטראז׳" footer={<Button label="שמירה" onPress={() => void save()} loading={saving} />}>
-      <NumberField
-        label="מה מראה מד האוץ?"
-        suffix="ק״מ"
-        value={km}
-        onChangeValue={(v) => {
-          setKm(v)
-          setError(null)
-        }}
-        error={error}
-        hint={car.odometer && car.odometerAt ? `אחרון: ${car.odometer.toLocaleString('he-IL')} ק״מ · ${formatDate(car.odometerAt)}` : undefined}
-      />
-    </Sheet>
+    <FormSheet
+      route={sheet}
+      size="auto"
+      title="עדכון קילומטראז׳"
+      dirty={km !== undefined}
+      saving={saving}
+      saveLabel={km ? `שמירת ${formatNumber(km)} ק״מ` : 'שמירה'}
+      saveHint={error}
+      onSave={save}
+    >
+      <FieldGroup>
+        <NumberCell
+          label="מה מראה מד האוץ?"
+          suffix="ק״מ"
+          value={km}
+          onChangeValue={(v) => {
+            setKm(v)
+            setError(null)
+          }}
+          placeholder={car.odometer ? formatNumber(car.odometer) : undefined}
+        />
+      </FieldGroup>
+      {car.odometer && car.odometerAt ? (
+        <Text variant="caption" tone="muted">
+          {`אחרון: ${formatNumber(car.odometer)} ק״מ · ${formatDate(car.odometerAt)} (${agoLabel(car.odometerAt)})`}
+        </Text>
+      ) : null}
+    </FormSheet>
   )
 }
-
-const styles = StyleSheet.create({
-  footer: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
-  row: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-  flex: { flex: 1 },
-})

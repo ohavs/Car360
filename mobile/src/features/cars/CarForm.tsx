@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { Sparkles, Wand2 } from 'lucide-react-native'
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { carDisplayName } from '@shared/reminders'
 import type { Car } from '@shared/types'
@@ -15,19 +15,19 @@ import {
   CarImage,
   DateField,
   EXPIRY_PRESETS,
-  NumberField,
+  FieldGroup,
+  GroupBlock,
+  InputRow,
+  NumberCell,
+  PairRow,
   PhotoStrip,
   PlateField,
-  SectionHeader,
-  SegmentedButtons,
-  Select,
-  TextField,
+  TileStrip,
   useSnackbar,
 } from '../../ui'
 import { useAuth } from '../auth/AuthProvider'
 import { BlocksEditor } from '../forms/BlocksEditor'
-import { FormScreen, useSaver } from '../forms/FormScreen'
-import { useFormGuard } from '../forms/useFormGuard'
+import { FormSheet, useSaver, useSheetRoute } from '../forms/FormSheet'
 import { isDirty } from '../../lib/dirty'
 
 const FUEL_TYPES = ['בנזין', 'דיזל', 'היברידי', 'חשמלי', 'גפ״מ (גז)'] as const
@@ -36,7 +36,15 @@ function emptyCar(uid: string, email: string): Car {
   return { id: newId(), ownerId: uid, ownerEmail: email, make: '', model: '', plate: '', blocks: [], sharedWith: [], createdAt: 0, updatedAt: 0 }
 }
 
-/** New car or edit — one full-screen form. */
+const IMAGE_KINDS = [
+  { value: 'cutout' as const, label: 'רכב בלי רקע' },
+  { value: 'photo' as const, label: 'תמונה רגילה' },
+]
+
+/**
+ * New car or edit, as a sheet: the photo, the plate (and the one tap that
+ * fills the rest from the licensing office), then a few boxes.
+ */
 export function CarForm({ initial }: { initial?: Car }) {
   const { user } = useAuth()
   const { setActiveCarId } = useGarage()
@@ -48,8 +56,15 @@ export function CarForm({ initial }: { initial?: Car }) {
   const [fetching, setFetching] = useState(false)
   const [cutting, setCutting] = useState(false)
   const dirty = isDirty(draft, start)
-  const { dialog, leave, release } = useFormGuard(dirty)
   const { saving, run } = useSaver()
+  // after a delete the car's own screens are gone too: back to the home screen
+  const sheetRoute = useSheetRoute()
+  const deleted = useRef(false)
+  const onDismissed = useCallback(() => {
+    if (deleted.current) router.dismissTo('/')
+    else sheetRoute.onDismissed()
+  }, [router, sheetRoute])
+  const route = { ...sheetRoute, onDismissed }
   const isNew = !initial
   const isOwner = !initial || initial.ownerId === user?.uid
 
@@ -104,7 +119,7 @@ export function CarForm({ initial }: { initial?: Car }) {
     if (!draft.make.trim() && !draft.nickname?.trim()) next.name = 'מלאו יצרן או כינוי לרכב'
     if (draft.plate.length < 5) next.plate = 'חסר מספר רישוי'
     setErrors(next)
-    if (next.name || next.plate) return snack('יש שדות שצריך להשלים', { tone: 'error' })
+    if (next.name || next.plate) return
 
     void run(async () => {
       const now = Date.now()
@@ -123,7 +138,7 @@ export function CarForm({ initial }: { initial?: Car }) {
       if (initial?.imageUrl && initial.imageUrl !== imageUrl) void deleteImage(initial.imageUrl)
       snack(isNew ? `${carDisplayName(car)} נוסף לחניה` : 'הפרטים נשמרו', { tone: 'success' })
       if (isNew) setActiveCarId(car.id)
-      leave()
+      route.close()
     })
   }
 
@@ -131,42 +146,46 @@ export function CarForm({ initial }: { initial?: Car }) {
     void run(async () => {
       await deleteCar(start)
       snack(`${carDisplayName(start)} נמחק`, { tone: 'info' })
-      release()
-      router.dismissTo('/')
+      deleted.current = true
+      route.close()
     }, 'המחיקה נכשלה')
 
+  const name = carDisplayName(draft)
+  const saveLabel = isNew ? `הוספת ${draft.make.trim() || draft.nickname?.trim() ? name : 'רכב'} לחניה` : 'שמירת הפרטים'
+  const fuels = [...FUEL_TYPES, ...(draft.fuelType && !FUEL_TYPES.includes(draft.fuelType as never) ? [draft.fuelType] : [])]
+
   return (
-    <FormScreen
+    <FormSheet
+      route={route}
       title={isNew ? 'רכב חדש' : 'עריכת רכב'}
       subtitle={isNew ? undefined : carDisplayName(start)}
+      dirty={dirty}
       saving={saving}
+      saveLabel={saveLabel}
+      saveHint={errors.name}
       onSave={save}
-      guard={dialog}
       onDelete={!isNew && isOwner ? remove : undefined}
       deleteTitle={`למחוק את ${carDisplayName(start)}?`}
       deleteMessage="הרכב יימחק יחד עם כל הטיפולים, הביטוחים, המסמכים והתזכורות שלו. אי אפשר לשחזר."
     >
+      {draft.imageUrl ? (
+        <>
+          <CarImage uri={draft.imageUrl} kind={draft.imageKind} height={160} />
+          <View style={styles.row}>
+            <View style={styles.flex}>
+              <TileStrip tiles={IMAGE_KINDS} selected={draft.imageKind ?? 'cutout'} onSelect={(v) => set('imageKind', v)} bleed={false} />
+            </View>
+            <Button label="הסרת רקע" icon={Wand2} variant="text" loading={cutting} onPress={() => void cutOut()} />
+          </View>
+        </>
+      ) : null}
       <PhotoStrip
+        compact
         label="תמונת הרכב"
         multiple={false}
         photos={draft.imageUrl ? [draft.imageUrl] : []}
         onChange={(p) => set('imageUrl', p[0])}
       />
-      {draft.imageUrl ? (
-        <>
-          <CarImage uri={draft.imageUrl} kind={draft.imageKind} height={160} />
-          <SegmentedButtons
-            label="איך להציג את התמונה"
-            value={draft.imageKind ?? 'cutout'}
-            onChange={(v) => set('imageKind', v)}
-            options={[
-              { value: 'cutout', label: 'רכב בלי רקע' },
-              { value: 'photo', label: 'תמונה רגילה' },
-            ]}
-          />
-          <Button label="הסרת רקע" icon={Wand2} variant="tonal" loading={cutting} onPress={() => void cutOut()} />
-        </>
-      ) : null}
 
       <PlateField label="מספר רישוי" value={draft.plate} onChangeText={(v) => set('plate', v)} error={errors.plate} />
       <Button
@@ -177,82 +196,74 @@ export function CarForm({ initial }: { initial?: Car }) {
         onPress={() => void fetchByPlate()}
       />
 
-      <TextField
-        label="כינוי (לא חובה)"
-        placeholder="למשל: האוטו של אמא"
-        value={draft.nickname ?? ''}
-        onChangeText={(v) => set('nickname', v)}
-      />
-      <View style={styles.row}>
-        <TextField label="יצרן" value={draft.make} onChangeText={(v) => set('make', v)} error={errors.name} style={styles.flex} />
-        <TextField label="דגם" value={draft.model} onChangeText={(v) => set('model', v)} style={styles.flex} />
-      </View>
-      <View style={styles.row}>
-        <NumberField label="שנת ייצור" value={draft.year} onChangeValue={(v) => set('year', v)} maxLength={4} style={styles.flex} />
-        <TextField label="צבע" value={draft.color ?? ''} onChangeText={(v) => set('color', v || undefined)} style={styles.flex} />
-      </View>
-      <Select
-        label="סוג דלק"
-        placeholder="בחירה"
-        value={draft.fuelType}
-        options={[...FUEL_TYPES, ...(draft.fuelType && !FUEL_TYPES.includes(draft.fuelType as never) ? [draft.fuelType] : [])].map((f) => ({
-          value: f,
-          label: f,
-        }))}
-        onChange={(v) => set('fuelType', v)}
-      />
-      <TextField
-        label="מספר שלדה (VIN)"
-        value={draft.vin ?? ''}
-        onChangeText={(v) => set('vin', v.toUpperCase() || undefined)}
-        autoCapitalize="characters"
-        ltr
-      />
-
-      <SectionHeader title="קילומטראז׳ וטיפולים" />
-      <View style={styles.row}>
-        <NumberField
-          label="מד אוץ היום"
-          suffix="ק״מ"
-          value={draft.odometer}
-          onChangeValue={(v) => setDraft((d) => ({ ...d, odometer: v, odometerAt: v ? todayISO() : undefined }))}
-          style={styles.flex}
+      <FieldGroup title="הרכב">
+        <InputRow label="כינוי" placeholder="למשל: האוטו של אמא" value={draft.nickname ?? ''} onChangeText={(v) => set('nickname', v)} />
+        <InputRow label="יצרן" placeholder={errors.name ? 'חסר' : undefined} value={draft.make} onChangeText={(v) => set('make', v)} />
+        <InputRow label="דגם" value={draft.model} onChangeText={(v) => set('model', v)} />
+        <InputRow
+          label="שנת ייצור"
+          value={draft.year ? String(draft.year) : ''}
+          onChangeText={(v) => {
+            const digits = v.replace(/\D/g, '').slice(0, 4)
+            set('year', digits ? Number(digits) : undefined)
+          }}
+          keyboardType="number-pad"
+          ltr
         />
-        <NumberField
-          label="טיפול כל"
-          suffix="ק״מ"
-          value={draft.serviceIntervalKm}
-          onChangeValue={(v) => set('serviceIntervalKm', v)}
-          hint="נזכיר לפי הקצב שבו אתם נוסעים"
-          style={styles.flex}
+        <InputRow label="צבע" value={draft.color ?? ''} onChangeText={(v) => set('color', v || undefined)} />
+        <GroupBlock>
+          <TileStrip tiles={fuels.map((f) => ({ value: f, label: f }))} selected={draft.fuelType} onSelect={(v) => set('fuelType', v)} bleed={false} />
+        </GroupBlock>
+        <InputRow
+          label="שלדה (VIN)"
+          value={draft.vin ?? ''}
+          onChangeText={(v) => set('vin', v.toUpperCase() || undefined)}
+          autoCapitalize="characters"
+          ltr
         />
-      </View>
+      </FieldGroup>
 
-      <SectionHeader title="תאריכים" />
-      <DateField
-        label="תוקף טסט"
-        value={draft.testExpiry ?? ''}
-        onChange={(v) => set('testExpiry', v || undefined)}
-        presets={EXPIRY_PRESETS}
-        clearable
-        hint="נזכיר לכם לפני שהוא פג"
-      />
-      <DateField
-        label="תוקף רישיון רכב"
-        value={draft.licenseExpiry ?? ''}
-        onChange={(v) => set('licenseExpiry', v || undefined)}
-        presets={EXPIRY_PRESETS}
-        clearable
-      />
+      <FieldGroup title="קילומטראז׳ וטיפולים">
+        <PairRow>
+          <NumberCell
+            label="מד אוץ היום"
+            suffix="ק״מ"
+            value={draft.odometer}
+            onChangeValue={(v) => setDraft((d) => ({ ...d, odometer: v, odometerAt: v ? todayISO() : undefined }))}
+          />
+          <NumberCell label="טיפול כל" suffix="ק״מ" value={draft.serviceIntervalKm} onChangeValue={(v) => set('serviceIntervalKm', v)} />
+        </PairRow>
+      </FieldGroup>
+
+      <FieldGroup title="תאריכים">
+        <DateField
+          variant="row"
+          label="תוקף טסט"
+          placeholder="לא הוזן"
+          detail="נזכיר לפני"
+          value={draft.testExpiry ?? ''}
+          onChange={(v) => set('testExpiry', v || undefined)}
+          presets={EXPIRY_PRESETS}
+        />
+        <DateField
+          variant="row"
+          label="רישיון רכב"
+          placeholder="לא הוזן"
+          value={draft.licenseExpiry ?? ''}
+          onChange={(v) => set('licenseExpiry', v || undefined)}
+          presets={EXPIRY_PRESETS}
+        />
+      </FieldGroup>
 
       <BlocksEditor blocks={draft.blocks} onChange={(b) => set('blocks', b)} />
-
-      <TextField label="הערות" value={draft.notes ?? ''} onChangeText={(v) => set('notes', v || undefined)} multiline />
-    </FormScreen>
+      <FieldGroup>
+        <InputRow label="הערות" value={draft.notes ?? ''} onChangeText={(v) => set('notes', v || undefined)} multiline placeholder="מה עוד כדאי לזכור" />
+      </FieldGroup>
+    </FormSheet>
   )
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
+  row: { flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'space-between' },
   flex: { flex: 1 },
 })

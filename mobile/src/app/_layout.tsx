@@ -100,11 +100,11 @@ function RootNavigator() {
           <Stack.Screen name="report" />
           <Stack.Screen name="garage" />
           <Stack.Screen name="search" options={{ animation: 'fade' }} />
-          <Stack.Screen name="car/new" />
-          <Stack.Screen name="car/[id]/edit" />
+          <Stack.Screen name="car/new" options={EDITOR_SHEET} />
+          <Stack.Screen name="car/[id]/edit" options={EDITOR_SHEET} />
           {/* an editor is a sheet over the screen it was opened from */}
           <Stack.Screen name="car/[id]/service-edit" options={EDITOR_SHEET} />
-          <Stack.Screen name="car/[id]/insurance-edit" />
+          <Stack.Screen name="car/[id]/insurance-edit" options={EDITOR_SHEET} />
         </Stack.Protected>
         <Stack.Protected guard={!user}>
           <Stack.Screen name="login" options={{ animation: 'fade' }} />

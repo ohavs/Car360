@@ -1,16 +1,13 @@
-import { Phone } from 'lucide-react-native'
-import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { useMemo, useState } from 'react'
 import { carDisplayName } from '@shared/reminders'
 import type { Car, InsuranceKind, InsuranceRecord } from '@shared/types'
-import { newId, todayISO } from '@shared/utils'
+import { daysUntil, formatDate, formatNumber, newId, todayISO } from '@shared/utils'
 import { deleteImage, removedPhotos, storePhotos } from '../../data/images'
+import { useLiveSub } from '../../data/live'
 import { deleteRecord, saveRecord } from '../../data/mutations'
-import { space } from '../../theme/tokens'
-import { DateField, NumberField, PhotoStrip, SectionHeader, SegmentedButtons, TextField, useSnackbar } from '../../ui'
+import { DateField, FieldGroup, GroupBlock, InputRow, NumberCell, PhotoStrip, TileStrip, TitleInput, useSnackbar } from '../../ui'
 import { BlocksEditor } from '../forms/BlocksEditor'
-import { FormScreen, useSaver } from '../forms/FormScreen'
-import { useFormGuard } from '../forms/useFormGuard'
+import { FormSheet, useSaver, useSheetRoute } from '../forms/FormSheet'
 import { scanPolicy, type PolicyFields } from '../scan/smartScan'
 import { useSmartFill } from '../scan/useSmartFill'
 import { isDirty } from '../../lib/dirty'
@@ -41,6 +38,21 @@ function dayAfter(iso: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+/** "בעוד 3 חודשים" / "הסתיימה" - how far the end date is, read at a glance. */
+function endDetail(iso: string): string | undefined {
+  if (!iso) return undefined
+  const days = daysUntil(iso)
+  if (days < 0) return 'הסתיימה'
+  if (days === 0) return 'מסתיימת היום'
+  if (days < 45) return `בעוד ${days} ימים`
+  return `בעוד ${Math.round(days / 30.4)} חודשים`
+}
+
+/**
+ * A policy, as a sheet: the company large, its kind as tiles, one box for
+ * the dates and the cost, the policy photos as one line, the agent, and the
+ * user's own fields. The button says what will be saved.
+ */
 export function InsuranceForm({
   car,
   initial,
@@ -54,6 +66,7 @@ export function InsuranceForm({
   previous?: InsuranceRecord
 }) {
   const snack = useSnackbar()
+  const route = useSheetRoute()
   const [start] = useState<InsuranceRecord>(() => {
     if (initial) return initial
     const startDate = previous?.endDate ? dayAfter(previous.endDate) : todayISO()
@@ -74,9 +87,23 @@ export function InsuranceForm({
   const [draft, setDraft] = useState(start)
   const [errors, setErrors] = useState<{ company?: string; endDate?: string }>({})
   const dirty = isDirty(draft, start)
-  const { dialog, leave } = useFormGuard(dirty)
   const { saving, run } = useSaver()
   const set = <K extends keyof InsuranceRecord>(key: K, value: InsuranceRecord[K]) => setDraft((d) => ({ ...d, [key]: value }))
+  const setCompany = (company: string) => {
+    set('company', company)
+    setErrors((e) => ({ ...e, company: undefined }))
+  }
+
+  // companies already used for this car, newest first - one tap instead of typing
+  const history = useLiveSub<InsuranceRecord>(car.id, 'insurances')
+  const companies = useMemo(() => {
+    const seen = new Set<string>()
+    for (const p of [...history.items].sort((a, b) => (b.endDate ?? '').localeCompare(a.endDate ?? ''))) {
+      const c = p.company?.trim()
+      if (c) seen.add(c)
+    }
+    return [...seen].slice(0, 6).map((c) => ({ value: c, label: c }))
+  }, [history.items])
 
   const smart = useSmartFill<PolicyFields>({
     subject: 'הפוליסה',
@@ -123,7 +150,7 @@ export function InsuranceForm({
       })
       removedPhotos(initial, photos).forEach((u) => void deleteImage(u))
       snack(initial ? 'הפוליסה עודכנה' : 'הפוליסה נשמרה', { tone: 'success' })
-      leave()
+      route.close()
     })
   }
 
@@ -131,82 +158,81 @@ export function InsuranceForm({
     void run(async () => {
       await deleteRecord('insurances', start)
       snack('הפוליסה נמחקה', { tone: 'info' })
-      leave()
+      route.close()
     }, 'המחיקה נכשלה')
 
+  // the button says what will be saved
+  const summary = [draft.kind, draft.endDate ? `עד ${formatDate(draft.endDate)}` : null, draft.cost != null ? `${formatNumber(draft.cost)} ₪` : null]
+    .filter(Boolean)
+    .join(' · ')
+  const saveLabel = `${initial ? 'שמירת הפוליסה' : 'הוספת פוליסה'} · ${summary}`
+
   return (
-    <FormScreen
+    <FormSheet
+      route={route}
       title={initial ? 'עריכת פוליסה' : renewKind ? `חידוש ביטוח ${renewKind}` : 'פוליסה חדשה'}
       subtitle={carDisplayName(car)}
+      dirty={dirty}
       saving={saving}
+      saveLabel={saveLabel}
+      saveHint={errors.endDate}
       onSave={save}
-      guard={dialog}
       onDelete={initial ? remove : undefined}
       deleteTitle="למחוק את הפוליסה?"
       deleteMessage={`ביטוח ${start.kind}${start.company ? ` ב${start.company}` : ''} יימחק יחד עם הצילומים שלו.`}
     >
       {smart.status}
-      <SegmentedButtons
-        label="סוג ביטוח"
-        value={draft.kind}
-        onChange={(v) => set('kind', v)}
-        options={KINDS.map((k) => ({ value: k, label: k }))}
-      />
-      <TextField
-        label="חברת ביטוח"
-        value={draft.company}
-        onChangeText={(v) => {
-          set('company', v)
-          setErrors((e) => ({ ...e, company: undefined }))
-        }}
-        error={errors.company}
-      />
-      <TextField label="מספר פוליסה" value={draft.policyNumber ?? ''} onChangeText={(v) => set('policyNumber', v || undefined)} ltr />
-      <View style={styles.row}>
-        <View style={styles.flex}>
-          <DateField
-            label="מתחילה"
-            value={draft.startDate ?? ''}
-            onChange={(v) => setDraft((d) => ({ ...d, startDate: v || undefined, endDate: v && !initial ? inAYear(v) : d.endDate }))}
-            clearable
-          />
-        </View>
-        <View style={styles.flex}>
-          <DateField
-            label="מסתיימת"
-            value={draft.endDate}
-            onChange={(v) => {
-              set('endDate', v)
-              setErrors((e) => ({ ...e, endDate: undefined }))
-            }}
-            min={draft.startDate}
-            error={errors.endDate}
-          />
-        </View>
-      </View>
-      <NumberField label="עלות שנתית" suffix="₪" decimal value={draft.cost} onChangeValue={(v) => set('cost', v)} />
+      <TitleInput value={draft.company} onChangeText={setCompany} placeholder="חברת הביטוח" error={errors.company} />
+      {companies.length > 0 && !companies.some((c) => c.value === draft.company) ? (
+        <TileStrip tiles={companies} selected={draft.company} onSelect={setCompany} />
+      ) : null}
 
-      <PhotoStrip label="צילומי פוליסה" photos={draft.photos} onChange={(p) => set('photos', p)} />
+      <FieldGroup title="סוג ביטוח">
+        <GroupBlock>
+          <TileStrip tiles={KINDS.map((k) => ({ value: k, label: k }))} selected={draft.kind} onSelect={(v) => set('kind', v)} bleed={false} />
+        </GroupBlock>
+        <DateField
+          variant="row"
+          label="מתחילה"
+          placeholder="לא ידוע"
+          value={draft.startDate ?? ''}
+          onChange={(v) => setDraft((d) => ({ ...d, startDate: v || undefined, endDate: v && !initial ? inAYear(v) : d.endDate }))}
+        />
+        <DateField
+          variant="row"
+          label="מסתיימת"
+          placeholder="חסר"
+          value={draft.endDate}
+          detail={endDetail(draft.endDate)}
+          onChange={(v) => {
+            set('endDate', v)
+            setErrors((e) => ({ ...e, endDate: undefined }))
+          }}
+          min={draft.startDate}
+          clearable={false}
+        />
+        <NumberCell label="עלות שנתית" suffix="₪" decimal value={draft.cost} onChangeValue={(v) => set('cost', v)} />
+        <InputRow label="מס׳ פוליסה" value={draft.policyNumber ?? ''} onChangeText={(v) => set('policyNumber', v || undefined)} ltr />
+      </FieldGroup>
+
+      <PhotoStrip compact label="צילומי פוליסה" photos={draft.photos} onChange={(p) => set('photos', p)} />
       {smart.sheet}
 
-      <SectionHeader title="סוכן" />
-      <TextField label="שם הסוכן" value={draft.agentName ?? ''} onChangeText={(v) => set('agentName', v || undefined)} />
-      <TextField
-        label="טלפון הסוכן"
-        leadingIcon={Phone}
-        value={draft.agentPhone ?? ''}
-        onChangeText={(v) => set('agentPhone', v.replace(/[^\d+\-\s]/g, '') || undefined)}
-        keyboardType="phone-pad"
-        ltr
-      />
+      <FieldGroup title="סוכן">
+        <InputRow label="שם" value={draft.agentName ?? ''} onChangeText={(v) => set('agentName', v || undefined)} placeholder="שם הסוכן" />
+        <InputRow
+          label="טלפון"
+          value={draft.agentPhone ?? ''}
+          onChangeText={(v) => set('agentPhone', v.replace(/[^\d+\-\s]/g, '') || undefined)}
+          keyboardType="phone-pad"
+          ltr
+        />
+      </FieldGroup>
 
-      <BlocksEditor title="פרטים נוספים" blocks={draft.blocks ?? []} onChange={(b) => set('blocks', b)} />
-      <TextField label="הערות" value={draft.notes ?? ''} onChangeText={(v) => set('notes', v || undefined)} multiline />
-    </FormScreen>
+      <BlocksEditor blocks={draft.blocks ?? []} onChange={(b) => set('blocks', b)} />
+      <FieldGroup>
+        <InputRow label="הערות" value={draft.notes ?? ''} onChangeText={(v) => set('notes', v || undefined)} multiline placeholder="מה עוד כדאי לזכור" />
+      </FieldGroup>
+    </FormSheet>
   )
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-  flex: { flex: 1 },
-})

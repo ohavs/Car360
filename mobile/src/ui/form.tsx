@@ -4,6 +4,7 @@ import { Children, Fragment, isValidElement, useContext, useState, type ReactNod
 import { ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native'
 import { useTheme } from '../theme/ThemeProvider'
 import { radius, space, type } from '../theme/tokens'
+import { Switch } from './choices'
 import { Touchable } from './Pressable'
 import { Text } from './Text'
 import { InSheetContext } from './TextField'
@@ -101,6 +102,7 @@ export function InputRow({
   suffix,
   multiline,
   placeholder,
+  ltr,
   ...input
 }: {
   label: string
@@ -108,6 +110,8 @@ export function InputRow({
   onChangeText: (v: string) => void
   suffix?: string
   placeholder?: string
+  /** numbers, phones and links read left to right, still aligned to the start */
+  ltr?: boolean
 } & Pick<TextInputProps, 'keyboardType' | 'inputMode' | 'multiline' | 'autoCapitalize'>) {
   const { colors } = useTheme()
   return (
@@ -127,7 +131,7 @@ export function InputRow({
         underlineColorAndroid="transparent"
         maxFontSizeMultiplier={1.3}
         textAlignVertical={multiline ? 'top' : 'center'}
-        style={[type.body, styles.rowInput, multiline && styles.rowInputMultiline, { color: colors.onSurface }]}
+        style={[type.body, styles.rowInput, multiline && styles.rowInputMultiline, ltr && styles.ltr, { color: colors.onSurface }]}
         {...input}
       />
       {suffix ? (
@@ -254,6 +258,33 @@ export function PressRow({
   )
 }
 
+/** A toggle as a row: the label, a quiet detail, and the switch at the end. */
+export function SwitchRow({
+  label,
+  detail,
+  value,
+  onValueChange,
+}: {
+  label: string
+  detail?: string
+  value: boolean
+  onValueChange: (v: boolean) => void
+}) {
+  return (
+    <Touchable feedback="ripple" onPress={() => onValueChange(!value)} accessibilityLabel={label} style={styles.row}>
+      <View style={styles.switchText}>
+        <Text variant="label">{label}</Text>
+        {detail ? (
+          <Text variant="caption" tone="muted">
+            {detail}
+          </Text>
+        ) : null}
+      </View>
+      <Switch label={label} value={value} onValueChange={onValueChange} />
+    </Touchable>
+  )
+}
+
 /** Free content inside a group row (e.g. a strip of tiles under a toggle row). */
 export function GroupBlock({ children }: { children: ReactNode }) {
   return <View style={styles.block}>{children}</View>
@@ -344,6 +375,8 @@ const styles = StyleSheet.create({
   rowLabelTop: { paddingTop: 2 },
   rowInput: { flex: 1, minHeight: ROW - 2, paddingVertical: 0, paddingHorizontal: 0, textAlign: 'right' },
   rowInputMultiline: { minHeight: 24, maxHeight: 160, paddingTop: 0 },
+  ltr: { writingDirection: 'ltr' },
+  switchText: { flex: 1, gap: 2 },
   pressValue: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
   clear: { width: 32, height: 32, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   pair: { flexDirection: 'row', alignItems: 'stretch' },

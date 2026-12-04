@@ -3,7 +3,7 @@ import { Trash2 } from 'lucide-react-native'
 import { useCallback, useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { space } from '../../theme/tokens'
-import { Button, ConfirmDialog, IconButton, Sheet, Text } from '../../ui'
+import { Button, ConfirmDialog, IconButton, Sheet, Text, useSnackbar } from '../../ui'
 
 /**
  * An editor route shown as a full-height sheet over the screen it was opened
@@ -25,6 +25,19 @@ export function useSheetRoute() {
   return { visible, close, onDismissed }
 }
 
+/**
+ * The same, for an editor opened from a screen's own state (not a route):
+ * `onClosed` runs once the sheet has glided away, so the caller unmounts it
+ * only then.
+ */
+export function useLocalSheet(onClosed: () => void) {
+  const [visible, setVisible] = useState(true)
+  const close = useCallback(() => setVisible(false), [])
+  return { visible, close, onDismissed: onClosed }
+}
+
+export type SheetControl = ReturnType<typeof useSheetRoute>
+
 export function FormSheet({
   title,
   subtitle,
@@ -37,6 +50,7 @@ export function FormSheet({
   deleteTitle,
   deleteMessage,
   route,
+  size = 'full',
   children,
 }: {
   title: string
@@ -51,7 +65,9 @@ export function FormSheet({
   onDelete?: () => void
   deleteTitle?: string
   deleteMessage?: string
-  route: ReturnType<typeof useSheetRoute>
+  route: SheetControl
+  /** auto: as tall as the content, for a short editor (an odometer reading) */
+  size?: 'auto' | 'full'
   children: ReactNode
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -59,7 +75,7 @@ export function FormSheet({
   return (
     <Sheet
       visible={route.visible}
-      size="full"
+      size={size}
       title={title}
       subtitle={subtitle}
       dirty={dirty && !saving}
@@ -104,3 +120,21 @@ const styles = StyleSheet.create({
   footer: { gap: space.xs },
   save: { alignSelf: 'stretch' },
 })
+
+/** Runs a save, reporting failure in a snackbar with "retry". */
+export function useSaver() {
+  const snack = useSnackbar()
+  const [saving, setSaving] = useState(false)
+  const run = async (work: () => Promise<void>, failure = 'השמירה נכשלה') => {
+    if (saving) return
+    setSaving(true)
+    try {
+      await work()
+    } catch {
+      snack(`${failure} — בדקו את החיבור ונסו שוב`, { tone: 'error', action: { label: 'נסו שוב', onPress: () => void run(work, failure) } })
+    } finally {
+      setSaving(false)
+    }
+  }
+  return { saving, run }
+}

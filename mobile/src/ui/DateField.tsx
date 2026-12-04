@@ -361,12 +361,18 @@ export function TimeField({
   value,
   onChange,
   hint,
+  variant = 'field',
+  placeholder,
 }: {
   label: string
   /** HH:MM, '' for none */
   value: string
   onChange: (value: string) => void
   hint?: string
+  /** field: an outlined field of its own. row: a row inside a FieldGroup */
+  variant?: 'field' | 'row'
+  /** row only: shown when there is no time */
+  placeholder?: string
 }) {
   const { colors } = useTheme()
   const [open, setOpen] = useState(false)
@@ -374,6 +380,9 @@ export function TimeField({
   const [m, setM] = useState(() => Number(value.split(':')[1]) || 0)
   return (
     <>
+      {variant === 'row' ? (
+        <PressRow label={label} value={value || undefined} placeholder={placeholder} onPress={() => setOpen(true)} onClear={() => onChange('')} />
+      ) : (
       <FieldTrigger
         label={label}
         valueText={value || undefined}
@@ -394,6 +403,7 @@ export function TimeField({
           ) : undefined
         }
       />
+      )}
       <Sheet visible={open} onClose={() => setOpen(false)} title={label} contentPanning={false}>
         {/* hours on the left, like every clock — even in RTL */}
         <View style={styles.wheels}>

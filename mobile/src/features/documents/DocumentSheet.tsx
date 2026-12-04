@@ -1,5 +1,5 @@
 import { Image } from 'expo-image'
-import { Camera, FileType2, Images, ScanLine, Trash2 } from 'lucide-react-native'
+import { Camera, FileType2, Images, ScanLine } from 'lucide-react-native'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { CarDocument, DocumentCategory } from '@shared/types'
@@ -8,7 +8,8 @@ import { deleteImage, isLocal, pickErrorMessage, pickImages, storeDocumentImage,
 import { deleteRecord, saveRecord } from '../../data/mutations'
 import { useTheme } from '../../theme/ThemeProvider'
 import { radius, space } from '../../theme/tokens'
-import { Button, ConfirmDialog, FilterChips, Sheet, Text, TextField, Touchable, useSnackbar } from '../../ui'
+import { Button, FieldGroup, InputRow, Text, TileStrip, Touchable, useSnackbar } from '../../ui'
+import { FormSheet, useSaver, useLocalSheet } from '../forms/FormSheet'
 import { isDirty } from '../../lib/dirty'
 
 export const CATEGORIES: DocumentCategory[] = ['רישיון רכב', 'ביטוח', 'טסט', 'קבלה', 'תמונה', 'אחר']
@@ -26,13 +27,13 @@ export function DocumentSheet({
 }) {
   const { colors } = useTheme()
   const snack = useSnackbar()
+  const sheet = useLocalSheet(onClose)
   const [start] = useState<CarDocument>(
     () => doc ?? { id: newId(), carId, title: '', category: 'רישיון רכב', imageUrl: '', createdAt: 0, updatedAt: 0 },
   )
   const [draft, setDraft] = useState(start)
-  const [saving, setSaving] = useState(false)
+  const { saving, run } = useSaver()
   const [error, setError] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState(false)
   const dirty = isDirty(draft, start)
 
   // a multi-page PDF: the first page is this document, the rest become
@@ -52,10 +53,9 @@ export function DocumentSheet({
     }
   }
 
-  const save = async () => {
+  const save = () => {
     if (!draft.imageUrl) return setError('צלמו או בחרו תמונה של המסמך')
-    setSaving(true)
-    try {
+    void run(async () => {
       const now = Date.now()
       const stored = isLocal(draft.imageUrl)
         ? await storeDocumentImage(draft.imageUrl, carId, draft.id)
@@ -88,37 +88,34 @@ export function DocumentSheet({
         })
       }
       snack(doc ? 'המסמך עודכן' : total > 1 ? `המסמך נשמר (${total} עמודים)` : 'המסמך נשמר', { tone: 'success' })
-      onClose()
-    } catch {
-      snack('השמירה נכשלה — בדקו את החיבור ונסו שוב', { tone: 'error' })
-    } finally {
-      setSaving(false)
-    }
+      sheet.close()
+    })
   }
 
-  const remove = async () => {
-    setConfirming(false)
-    try {
+  const remove = () =>
+    void run(async () => {
       await deleteRecord('documents', start)
       snack('המסמך נמחק', { tone: 'info' })
-      onClose()
-    } catch {
-      snack('המחיקה נכשלה — בדקו את החיבור ונסו שוב', { tone: 'error' })
-    }
-  }
+      sheet.close()
+    }, 'המחיקה נכשלה')
+
+  const name = draft.title.trim() || draft.category
+  const pages = morePages.length + 1
+  const saveLabel = `${doc ? 'שמירת' : 'הוספת'} ${name}${pages > 1 ? ` · ${pages} עמודים` : ''}`
 
   return (
-    <Sheet
-      visible
-      onClose={onClose}
-      dirty={dirty}
+    <FormSheet
+      route={sheet}
+      size="auto"
       title={doc ? 'עריכת מסמך' : 'מסמך חדש'}
-      footer={
-        <View style={styles.footer}>
-          {doc && <Button label="מחיקה" icon={Trash2} variant="dangerText" onPress={() => setConfirming(true)} />}
-          <Button label="שמירה" onPress={() => void save()} loading={saving} style={styles.flex} />
-        </View>
-      }
+      dirty={dirty}
+      saving={saving}
+      saveLabel={saveLabel}
+      saveHint={error}
+      onSave={save}
+      onDelete={doc ? remove : undefined}
+      deleteTitle="למחוק את המסמך?"
+      deleteMessage={`"${start.title}" יימחק לצמיתות.`}
     >
       {draft.imageUrl ? (
         <Touchable
@@ -144,37 +141,19 @@ export function DocumentSheet({
           ועוד {morePages.length} עמודים מה-PDF — יישמרו כמסמכים נפרדים
         </Text>
       ) : null}
-      {error && (
-        <Text variant="caption" tone="danger">
-          {error}
-        </Text>
-      )}
-      <FilterChips<DocumentCategory>
-        value={draft.category}
-        onChange={(category) => setDraft((d) => ({ ...d, category }))}
-        options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+      <TileStrip
+        tiles={CATEGORIES.map((c) => ({ value: c, label: c }))}
+        selected={draft.category}
+        onSelect={(category) => setDraft((d) => ({ ...d, category }))}
       />
-      <TextField
-        label="שם המסמך"
-        placeholder={draft.category}
-        value={draft.title}
-        onChangeText={(title) => setDraft((d) => ({ ...d, title }))}
-      />
-      <ConfirmDialog
-        visible={confirming}
-        title="למחוק את המסמך?"
-        message={`"${start.title}" יימחק לצמיתות.`}
-        confirmLabel="מחיקה"
-        destructive
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => void remove()}
-      />
-    </Sheet>
+      <FieldGroup>
+        <InputRow label="שם המסמך" placeholder={draft.category} value={draft.title} onChangeText={(title) => setDraft((d) => ({ ...d, title }))} />
+      </FieldGroup>
+    </FormSheet>
   )
 }
 
 const styles = StyleSheet.create({
-  footer: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
   flex: { flex: 1 },
   pickers: { flexDirection: 'row', gap: space.md },
   pickerColumn: { gap: space.md },
