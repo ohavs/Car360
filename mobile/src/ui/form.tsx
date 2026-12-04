@@ -159,6 +159,13 @@ export function InputRow({
   )
 }
 
+/** Group the integer part as 15,000 and keep whatever decimal part is being typed. */
+function group(raw: string): string {
+  const [int, dec] = raw.split('.')
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return dec === undefined ? grouped : `${grouped}.${dec}`
+}
+
 /** A number, shown large - km and ₪ are what a record is read by. */
 export function NumberCell({
   label,
@@ -178,7 +185,11 @@ export function NumberCell({
 }) {
   const { colors } = useTheme()
   const readOnly = useReadOnly()
-  const [text, setText] = useState(value != null ? String(value) : '')
+  // the text as typed - "12." must survive until the next digit arrives
+  const [raw, setRaw] = useState(value != null ? String(value) : '')
+  const typed = raw === '' ? undefined : Number(raw)
+  // changed from outside (a scanned receipt, a reset): show that instead
+  const shown = typed === value ? group(raw) : value == null ? '' : group(String(value))
   return (
     <View style={styles.cell}>
       <Text variant="caption" tone="onSurfaceVariant">
@@ -186,11 +197,17 @@ export function NumberCell({
       </Text>
       <View style={styles.cellValue}>
         <Input
-          value={text}
+          value={shown}
           onChangeText={(t) => {
-            const clean = t.replace(decimal ? /[^\d.]/g : /\D/g, '')
-            setText(clean)
-            onChangeValue(clean ? Number(clean) : undefined)
+            let clean = t.replace(decimal ? /[^\d.]/g : /\D/g, '')
+            if (decimal) {
+              const [int, ...rest] = clean.split('.')
+              clean = rest.length ? `${int}.${rest.join('').slice(0, 2)}` : int
+            }
+            setRaw(clean)
+            if (clean === '' || clean === '.') return onChangeValue(undefined)
+            const n = Number(clean)
+            if (Number.isFinite(n)) onChangeValue(n)
           }}
           keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
           editable={!readOnly}

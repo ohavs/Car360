@@ -1,54 +1,9 @@
-import { forwardRef, useState } from 'react'
+import { forwardRef } from 'react'
 import { StyleSheet, View, type TextInput } from 'react-native'
 import { TextField, type TextFieldProps } from './TextField'
 import { Text } from './Text'
 import { radius, space } from '../theme/tokens'
 import { fixed } from '../theme/fixed'
-
-/** Group the integer part as 15,000 and keep whatever decimal part is being typed. */
-function group(raw: string): string {
-  const [int, dec] = raw.split('.')
-  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-  return dec === undefined ? grouped : `${grouped}.${dec}`
-}
-
-/** Digits only in, grouped as 15,000 on screen, a plain number out. */
-export const NumberField = forwardRef<
-  TextInput,
-  Omit<TextFieldProps, 'value' | 'onChangeText' | 'keyboardType'> & {
-    value: number | undefined
-    onChangeValue: (value: number | undefined) => void
-    /** allow a decimal point (costs); off for whole numbers (km, year) */
-    decimal?: boolean
-  }
->(function NumberField({ value, onChangeValue, decimal = false, ...props }, ref) {
-  // the text as typed — "12." must survive until the next digit arrives
-  const [raw, setRaw] = useState(value === undefined ? '' : String(value))
-  const typed = raw === '' ? undefined : Number(raw)
-  // the value was changed from outside (reset, autofill): show that instead
-  const shown = typed === value ? group(raw) : value === undefined ? '' : group(String(value))
-
-  return (
-    <TextField
-      ref={ref}
-      {...props}
-      ltr
-      value={shown}
-      keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
-      onChangeText={(text) => {
-        let clean = text.replace(decimal ? /[^\d.]/g : /\D/g, '')
-        if (decimal) {
-          const [int, ...rest] = clean.split('.')
-          clean = rest.length ? `${int}.${rest.join('').slice(0, 2)}` : int
-        }
-        setRaw(clean)
-        if (clean === '' || clean === '.') return onChangeValue(undefined)
-        const n = Number(clean)
-        if (Number.isFinite(n)) onChangeValue(n)
-      }}
-    />
-  )
-})
 
 /** Israeli plate: typed as digits, shown as 12-345-67 / 123-45-678. */
 export function formatPlateInput(raw: string): string {
