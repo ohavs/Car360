@@ -61,3 +61,21 @@ export const badge = {
   md: 40,
   lg: 48,
 } as const
+
+/**
+ * The only springs in the app - the same physics as noted and HEB-CALENDAR,
+ * so all three move alike. What differs is what moves, not how hard:
+ *   TAP   - an answer to the finger: lively (ζ≈0.55), done before it lifts
+ *   SNAP  - a small thing taking a new place: a lens, a switch, a snackbar
+ *   GLIDE - a large surface coming or going: a sheet, a screen (ζ≈0.99)
+ * A spring keeps its velocity when retargeted, so every motion can be caught
+ * and reversed mid-way. No component defines a spring of its own.
+ */
+export const spring = {
+  tap: { stiffness: 520, damping: 25, mass: 1 },
+  snap: { stiffness: 380, damping: 30, mass: 1 },
+  glide: { stiffness: 230, damping: 30, mass: 1 },
+} as const
+
+/** how far a pressed thing sinks: anything tappable, and a large surface (gentler, or it reads as a jump) */
+export const pressScale = { regular: 0.97, large: 0.985 } as const

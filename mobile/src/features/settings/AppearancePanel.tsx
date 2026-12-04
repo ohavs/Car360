@@ -43,7 +43,7 @@ export function AppearancePanel() {
                 key={p.id}
                 borderless
                 onPress={() => {
-                  haptic.selection()
+                  haptic.light()
                   setPalette(p.id)
                 }}
                 accessibilityRole="radio"
@@ -83,7 +83,7 @@ export function AppearancePanel() {
           <Touchable
             borderless
             onPress={() => {
-              haptic.selection()
+              haptic.light()
               setAccent(null)
             }}
             accessibilityLabel="צבע הדגש של הפלטה"
@@ -100,7 +100,7 @@ export function AppearancePanel() {
               key={c}
               borderless
               onPress={() => {
-                haptic.selection()
+                haptic.light()
                 setAccent(c)
               }}
               accessibilityLabel={`צבע ${c}`}

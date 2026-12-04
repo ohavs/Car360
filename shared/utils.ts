@@ -74,3 +74,17 @@ export function dueLabel(iso?: string): string {
   if (d === 1) return 'מחר'
   return `בעוד ${d} ימים`
 }
+
+/** How long ago a past date was, in the unit a person would say it in. */
+export function agoLabel(iso?: string): string {
+  if (!iso) return ''
+  const d = -daysUntil(iso)
+  if (d < 0) return dueLabel(iso)
+  if (d === 0) return 'היום'
+  if (d === 1) return 'אתמול'
+  if (d < 31) return `לפני ${d} ימים`
+  const months = Math.round(d / 30.44)
+  if (months < 12) return months === 1 ? 'לפני חודש' : `לפני ${months} חודשים`
+  const years = Math.round(d / 365.25)
+  return years === 1 ? 'לפני שנה' : `לפני ${years} שנים`
+}

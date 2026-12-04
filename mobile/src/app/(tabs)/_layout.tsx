@@ -4,6 +4,7 @@ import { useReminders } from '../../data/RemindersProvider'
 import { useRegistrySync } from '../../data/registrySync'
 import { useUpdates } from '../../features/updates/UpdateProvider'
 import { NavigationBar, type NavItem } from '../../ui'
+import { NAV_HEIGHT, NAV_MARGIN, resetChrome, TabInset } from '../../ui/chrome'
 
 function TabBar({ state, navigation }: BottomTabBarProps) {
   const { reminders } = useReminders()
@@ -37,16 +38,22 @@ export default function TabsLayout() {
   // test dates follow the Ministry of Transport without a manual fetch
   useRegistrySync()
   return (
+    // tab screens keep room under their content for the floating pill
+    <TabInset.Provider value={NAV_HEIGHT + NAV_MARGIN}>
     <Tabs
       tabBar={(props) => <TabBar {...props} />}
       // back from any tab returns home; back on home leaves the app
       backBehavior="firstRoute"
-      screenOptions={{ headerShown: false, animation: 'none' }}
+      // no sideways slide between tabs: tabs are places, not a timeline
+      screenOptions={{ headerShown: false, animation: 'fade' }}
+      // arriving at a tab (or back at it from a pushed screen) shows the pill
+      screenListeners={{ focus: resetChrome }}
     >
       <Tabs.Screen name="index" />
       <Tabs.Screen name="reminders" />
       <Tabs.Screen name="documents" />
       <Tabs.Screen name="settings" />
     </Tabs>
+    </TabInset.Provider>
   )
 }

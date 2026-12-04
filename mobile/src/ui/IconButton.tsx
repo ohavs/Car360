@@ -10,6 +10,7 @@ export function IconButton({
   onPress,
   tonal = false,
   badge = false,
+  danger = false,
   style,
 }: {
   icon: LucideIcon
@@ -20,6 +21,8 @@ export function IconButton({
   tonal?: boolean
   /** small dot, e.g. "an update is waiting" */
   badge?: boolean
+  /** a destructive action (delete): red on its soft container */
+  danger?: boolean
   style?: StyleProp<ViewStyle>
 }) {
   const { colors } = useTheme()
@@ -29,9 +32,14 @@ export function IconButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       borderless={!tonal}
-      style={[styles.base, tonal && { backgroundColor: colors.surfaceContainer }, style]}
+      style={[
+        styles.base,
+        tonal && { backgroundColor: colors.surfaceContainer },
+        danger && { backgroundColor: colors.dangerContainer },
+        style,
+      ]}
     >
-      <Icon size={22} color={colors.onSurface} strokeWidth={1.9} />
+      <Icon size={22} color={danger ? colors.danger : colors.onSurface} strokeWidth={1.9} />
       {badge && <View style={[styles.badge, { backgroundColor: colors.brand, borderColor: colors.background }]} />}
     </Touchable>
   )

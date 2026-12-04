@@ -1,0 +1,366 @@
+import { BottomSheetTextInput } from '@gorhom/bottom-sheet'
+import { ChevronLeft, X, type LucideIcon } from 'lucide-react-native'
+import { Children, Fragment, isValidElement, useContext, useState, type ReactNode } from 'react'
+import { ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native'
+import { useTheme } from '../theme/ThemeProvider'
+import { radius, space, type } from '../theme/tokens'
+import { Touchable } from './Pressable'
+import { Text } from './Text'
+import { InSheetContext } from './TextField'
+
+/*
+ * The grouped form (noted, HEB-CALENDAR): a form is a few boxes, not a stack
+ * of separate outlined fields. Each box is one card; its rows are 56 high
+ * with a hairline between them, the label at the start and the value
+ * filling the rest. What shrinks is the air between fields, never a row.
+ */
+
+const ROW = 56
+const LABEL_WIDTH = 92
+
+/** Inside a sheet an input must be the sheet's own, so the keyboard lifts the sheet. */
+function Input(props: TextInputProps) {
+  const inSheet = useContext(InSheetContext)
+  return inSheet ? <BottomSheetTextInput {...props} /> : <TextInput {...props} />
+}
+
+/** One card of rows, separated by hairlines. */
+export function FieldGroup({ children, title }: { children: ReactNode; title?: string }) {
+  const { colors } = useTheme()
+  const rows = Children.toArray(children).filter((c) => isValidElement(c))
+  return (
+    <View style={styles.groupWrap}>
+      {title ? (
+        <Text variant="label" tone="onSurfaceVariant" style={styles.groupTitle}>
+          {title}
+        </Text>
+      ) : null}
+      <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.outline }]}>
+        {rows.map((row, i) => (
+          <Fragment key={i}>
+            {i > 0 && <View style={[styles.divider, { backgroundColor: colors.outline }]} />}
+            {row}
+          </Fragment>
+        ))}
+      </View>
+    </View>
+  )
+}
+
+/** The record's name: large, no box until it has focus. */
+export function TitleInput({
+  value,
+  onChangeText,
+  placeholder,
+  error,
+}: {
+  value: string
+  onChangeText: (v: string) => void
+  placeholder: string
+  error?: string | null
+}) {
+  const { colors } = useTheme()
+  const [focused, setFocused] = useState(false)
+  return (
+    <View>
+      <View
+        style={[
+          styles.title,
+          { borderColor: error ? colors.danger : focused ? colors.outline : 'transparent', backgroundColor: focused ? colors.surface : 'transparent' },
+        ]}
+      >
+        <Input
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={colors.muted}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          accessibilityLabel={placeholder}
+          cursorColor={colors.brand}
+          selectionColor={colors.brandContainer}
+          underlineColorAndroid="transparent"
+          maxFontSizeMultiplier={1.2}
+          style={[type.headline, styles.titleInput, { color: colors.onSurface }]}
+        />
+      </View>
+      {error ? (
+        <Text variant="caption" tone="danger" style={styles.titleError}>
+          {error}
+        </Text>
+      ) : null}
+    </View>
+  )
+}
+
+/** A row that types: label at the start, the value filling the rest. */
+export function InputRow({
+  label,
+  value,
+  onChangeText,
+  suffix,
+  multiline,
+  placeholder,
+  ...input
+}: {
+  label: string
+  value: string
+  onChangeText: (v: string) => void
+  suffix?: string
+  placeholder?: string
+} & Pick<TextInputProps, 'keyboardType' | 'inputMode' | 'multiline' | 'autoCapitalize'>) {
+  const { colors } = useTheme()
+  return (
+    <View style={[styles.row, multiline && styles.rowMultiline]}>
+      <Text variant="label" tone="onSurfaceVariant" style={[styles.rowLabel, multiline && styles.rowLabelTop]}>
+        {label}
+      </Text>
+      <Input
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.muted}
+        multiline={multiline}
+        accessibilityLabel={label}
+        cursorColor={colors.brand}
+        selectionColor={colors.brandContainer}
+        underlineColorAndroid="transparent"
+        maxFontSizeMultiplier={1.3}
+        textAlignVertical={multiline ? 'top' : 'center'}
+        style={[type.body, styles.rowInput, multiline && styles.rowInputMultiline, { color: colors.onSurface }]}
+        {...input}
+      />
+      {suffix ? (
+        <Text variant="label" tone="muted">
+          {suffix}
+        </Text>
+      ) : null}
+    </View>
+  )
+}
+
+/** A number, shown large - km and ₪ are what a record is read by. */
+export function NumberCell({
+  label,
+  value,
+  onChangeValue,
+  suffix,
+  decimal,
+  placeholder,
+}: {
+  label: string
+  value: number | undefined
+  onChangeValue: (v: number | undefined) => void
+  suffix: string
+  decimal?: boolean
+  /** a suggestion shown faintly until typed over (e.g. the last known km) */
+  placeholder?: string
+}) {
+  const { colors } = useTheme()
+  const [text, setText] = useState(value != null ? String(value) : '')
+  return (
+    <View style={styles.cell}>
+      <Text variant="caption" tone="onSurfaceVariant">
+        {label}
+      </Text>
+      <View style={styles.cellValue}>
+        <Input
+          value={text}
+          onChangeText={(t) => {
+            const clean = t.replace(decimal ? /[^\d.]/g : /\D/g, '')
+            setText(clean)
+            onChangeValue(clean ? Number(clean) : undefined)
+          }}
+          keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
+          placeholder={placeholder ?? '—'}
+          placeholderTextColor={colors.muted}
+          accessibilityLabel={label}
+          cursorColor={colors.brand}
+          selectionColor={colors.brandContainer}
+          underlineColorAndroid="transparent"
+          maxFontSizeMultiplier={1.2}
+          style={[type.title, styles.cellInput, { color: colors.onSurface }]}
+        />
+        <Text variant="label" tone="muted">
+          {suffix}
+        </Text>
+      </View>
+    </View>
+  )
+}
+
+/** Two cells side by side in one row, with a hairline between them. */
+export function PairRow({ children }: { children: [ReactNode, ReactNode] }) {
+  const { colors } = useTheme()
+  return (
+    <View style={styles.pair}>
+      <View style={styles.flex}>{children[0]}</View>
+      <View style={[styles.pairDivider, { backgroundColor: colors.outline }]} />
+      <View style={styles.flex}>{children[1]}</View>
+    </View>
+  )
+}
+
+/** A row that opens something (a date, a picker): label, value, and a ✕ or chevron. */
+export function PressRow({
+  label,
+  value,
+  placeholder,
+  detail,
+  icon: Icon,
+  onPress,
+  onClear,
+}: {
+  label: string
+  value?: string
+  placeholder?: string
+  /** quiet text after the value, e.g. "לפני 5 חודשים" */
+  detail?: string
+  icon?: LucideIcon
+  onPress: () => void
+  onClear?: () => void
+}) {
+  const { colors } = useTheme()
+  return (
+    <Touchable
+      feedback="ripple"
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value ?? placeholder ?? ''}`}
+      style={styles.row}
+    >
+      {Icon ? <Icon size={20} color={colors.onSurfaceVariant} strokeWidth={1.9} /> : null}
+      <Text variant="label" tone="onSurfaceVariant" style={Icon ? undefined : styles.rowLabel}>
+        {label}
+      </Text>
+      <View style={styles.pressValue}>
+        <Text variant="bodyStrong" tone={value ? 'onSurface' : 'muted'} numberOfLines={1}>
+          {value || placeholder}
+        </Text>
+        {detail ? (
+          <Text variant="caption" tone="muted" numberOfLines={1}>
+            {detail}
+          </Text>
+        ) : null}
+      </View>
+      {onClear && value ? (
+        <Touchable borderless onPress={onClear} accessibilityRole="button" accessibilityLabel={`ניקוי ${label}`} style={styles.clear}>
+          <X size={18} color={colors.muted} strokeWidth={2.2} />
+        </Touchable>
+      ) : (
+        <ChevronLeft size={18} color={colors.muted} strokeWidth={2} />
+      )}
+    </Touchable>
+  )
+}
+
+/** Free content inside a group row (e.g. a strip of tiles under a toggle row). */
+export function GroupBlock({ children }: { children: ReactNode }) {
+  return <View style={styles.block}>{children}</View>
+}
+
+export interface Tile<T extends string> {
+  value: T
+  label: string
+}
+
+/**
+ * Short choices as tiles in one line that scrolls sideways - never wrapping
+ * into a second row. The chosen one is filled in the palette's deep tone.
+ */
+export function TileStrip<T extends string>({
+  tiles,
+  selected,
+  onSelect,
+  bleed = true,
+}: {
+  tiles: Tile<T>[]
+  selected?: T | null
+  onSelect: (value: T) => void
+  /** run to the screen edges (inside a padded form) */
+  bleed?: boolean
+}) {
+  const { colors } = useTheme()
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={bleed ? styles.bleed : undefined}
+      contentContainerStyle={[styles.strip, bleed && styles.stripBleed]}
+    >
+      {tiles.map((t) => {
+        const on = t.value === selected
+        return (
+          <Touchable
+            key={t.value}
+            onPress={() => onSelect(t.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            style={[
+              styles.tile,
+              on
+                ? { backgroundColor: colors.primary, borderColor: colors.primary }
+                : { backgroundColor: colors.surface, borderColor: colors.outline },
+            ]}
+          >
+            <Text variant="label" style={{ color: on ? colors.onPrimary : colors.onSurface }}>
+              {t.label}
+            </Text>
+          </Touchable>
+        )
+      })}
+    </ScrollView>
+  )
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  groupWrap: { gap: space.sm },
+  groupTitle: { paddingHorizontal: space.xs },
+  group: {
+    borderRadius: radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  divider: { height: StyleSheet.hairlineWidth, marginStart: space.lg },
+  title: {
+    borderRadius: radius.field,
+    borderWidth: 1,
+    paddingHorizontal: space.md,
+    marginHorizontal: -space.md,
+  },
+  titleInput: { paddingVertical: space.sm, paddingHorizontal: 0, textAlign: 'right' },
+  titleError: { paddingTop: space.xs },
+  row: {
+    minHeight: ROW,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+  },
+  rowMultiline: { alignItems: 'flex-start', paddingVertical: space.md },
+  rowLabel: { width: LABEL_WIDTH },
+  rowLabelTop: { paddingTop: 2 },
+  rowInput: { flex: 1, minHeight: ROW - 2, paddingVertical: 0, paddingHorizontal: 0, textAlign: 'right' },
+  rowInputMultiline: { minHeight: 24, maxHeight: 160, paddingTop: 0 },
+  pressValue: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
+  clear: { width: 32, height: 32, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  pair: { flexDirection: 'row', alignItems: 'stretch' },
+  pairDivider: { width: StyleSheet.hairlineWidth },
+  cell: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.xs },
+  cellValue: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  cellInput: { flex: 1, minHeight: 40, paddingVertical: 0, paddingHorizontal: 0, textAlign: 'right' },
+  block: { paddingHorizontal: space.lg, paddingBottom: space.md },
+  bleed: { marginHorizontal: -space.xl },
+  strip: { gap: space.sm, paddingVertical: 2 },
+  stripBleed: { paddingHorizontal: space.xl },
+  tile: {
+    height: 40,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+})

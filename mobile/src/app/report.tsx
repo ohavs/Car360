@@ -262,7 +262,7 @@ function Section({
   const [open, setOpen] = useState(!collapsed)
   return (
     <Card padded={false}>
-      <Touchable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.sectionHead}>
+      <Touchable feedback="ripple" onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.sectionHead}>
         <View style={[styles.sectionIcon, { backgroundColor: colors.surfaceContainer }]}>
           <Icon size={18} color={colors.onSurface} strokeWidth={2} />
         </View>

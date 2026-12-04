@@ -7,10 +7,10 @@ const { withDangerousMod } = require('expo/config-plugins')
  * `slide_from_left` with Android's medium duration (400ms) and the default
  * curve, which feels sluggish. Resources in the app module override the
  * library's files of the same name, so these replace just the timing:
- * 280ms on the Material "fast out, slow in" curve — a quick start that
+ * 220ms on the Material "fast out, slow in" curve — a quick start that
  * settles softly.
  */
-const DURATION = 280
+const DURATION = 220
 const translate = (from, to) => `<?xml version="1.0" encoding="utf-8"?>
 <translate xmlns:android="http://schemas.android.com/apk/res/android"
     android:duration="${DURATION}"

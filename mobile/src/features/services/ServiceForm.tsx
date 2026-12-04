@@ -1,17 +1,28 @@
-import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { useMemo, useState } from 'react'
 import { carDisplayName } from '@shared/reminders'
 import type { Car, ServiceRecord } from '@shared/types'
-import { formatDate, newId, todayISO } from '@shared/utils'
+import { agoLabel, formatDate, formatNumber, newId, todayISO } from '@shared/utils'
 import { deleteImage, removedPhotos, storePhotos } from '../../data/images'
+import { useLiveSub } from '../../data/live'
 import { deleteRecord, recordOdometer, saveRecord } from '../../data/mutations'
-import { space } from '../../theme/tokens'
-import { Chip, DateField, EXPIRY_PRESETS, NumberField, PhotoStrip, SectionHeader, TextField, useSnackbar } from '../../ui'
-import { FormScreen, useSaver } from '../forms/FormScreen'
-import { useFormGuard } from '../forms/useFormGuard'
+import { isDirty } from '../../lib/dirty'
+import {
+  DateField,
+  EXPIRY_PRESETS,
+  FieldGroup,
+  GroupBlock,
+  InputRow,
+  NumberCell,
+  PairRow,
+  PhotoStrip,
+  TileStrip,
+  TitleInput,
+  useSnackbar,
+} from '../../ui'
+import { useSaver } from '../forms/FormScreen'
+import { FormSheet, useSheetRoute } from '../forms/FormSheet'
 import { scanReceipt, type ReceiptFields } from '../scan/smartScan'
 import { useSmartFill } from '../scan/useSmartFill'
-import { isDirty } from '../../lib/dirty'
 
 const RECEIPT_LABELS: Record<keyof ReceiptFields, string> = {
   title: 'מה נעשה',
@@ -21,10 +32,19 @@ const RECEIPT_LABELS: Record<keyof ReceiptFields, string> = {
   odometer: 'קילומטראז׳',
 }
 
-const SUGGESTIONS = ['טיפול תקופתי', 'החלפת שמן', 'צמיגים', 'בלמים', 'מצבר', 'מיזוג', 'פחחות וצבע']
+const SUGGESTIONS = ['טיפול תקופתי', 'החלפת שמן', 'צמיגים', 'בלמים', 'מצבר', 'מיזוג', 'פחחות וצבע'].map((s) => ({
+  value: s,
+  label: s,
+}))
 
+/**
+ * A service, in one screen's height: the name large, then one box for when,
+ * where, km and cost, the receipts as one line, and one box for what comes
+ * next. The button at the bottom says what will be saved.
+ */
 export function ServiceForm({ car, initial, from }: { car: Car; initial?: ServiceRecord; from?: ServiceRecord }) {
   const snack = useSnackbar()
+  const route = useSheetRoute()
   const [start] = useState<ServiceRecord>(
     () =>
       initial ?? {
@@ -42,13 +62,23 @@ export function ServiceForm({ car, initial, from }: { car: Car; initial?: Servic
   const [draft, setDraft] = useState(start)
   const [error, setError] = useState<string | null>(null)
   const dirty = isDirty(draft, start)
-  const { dialog, leave } = useFormGuard(dirty)
   const { saving, run } = useSaver()
   const set = <K extends keyof ServiceRecord>(key: K, value: ServiceRecord[K]) => setDraft((d) => ({ ...d, [key]: value }))
   const setTitle = (title: string) => {
     set('title', title)
     setError(null)
   }
+
+  // garages already used for this car, newest first - one tap instead of typing
+  const history = useLiveSub<ServiceRecord>(car.id, 'services')
+  const garages = useMemo(() => {
+    const seen = new Set<string>()
+    for (const s of [...history.items].sort((a, b) => b.date.localeCompare(a.date))) {
+      const g = s.garage?.trim()
+      if (g) seen.add(g)
+    }
+    return [...seen].slice(0, 6).map((g) => ({ value: g, label: g }))
+  }, [history.items])
 
   const smart = useSmartFill<ReceiptFields>({
     subject: 'הקבלה',
@@ -86,7 +116,7 @@ export function ServiceForm({ car, initial, from }: { car: Car; initial?: Servic
       // the reminder that led here is answered: the old record no longer waits for a next service
       if (from?.nextDueDate) await saveRecord('services', { ...from, nextDueDate: undefined, updatedAt: now })
       snack(initial ? 'הטיפול עודכן' : 'הטיפול נשמר', { tone: 'success' })
-      leave()
+      route.close()
     })
   }
 
@@ -94,58 +124,74 @@ export function ServiceForm({ car, initial, from }: { car: Car; initial?: Servic
     void run(async () => {
       await deleteRecord('services', start)
       snack('הטיפול נמחק', { tone: 'info' })
-      leave()
+      route.close()
     }, 'המחיקה נכשלה')
 
+  // the button says what will be saved
+  const summary = [formatDate(draft.date), draft.cost != null ? `${formatNumber(draft.cost)} ₪` : null].filter(Boolean).join(' · ')
+  const saveLabel = `${initial ? 'שמירת הטיפול' : 'הוספת טיפול'}${summary ? ` · ${summary}` : ''}`
+
   return (
-    <FormScreen
+    <FormSheet
+      route={route}
       title={initial ? 'עריכת טיפול' : from ? 'תיעוד טיפול שבוצע' : 'טיפול חדש'}
       subtitle={carDisplayName(car)}
+      dirty={dirty}
       saving={saving}
+      saveLabel={saveLabel}
+      saveHint={error}
       onSave={save}
-      guard={dialog}
       onDelete={initial ? remove : undefined}
       deleteTitle="למחוק את הטיפול?"
       deleteMessage={`"${start.title || 'טיפול'}" מ-${formatDate(start.date)} יימחק יחד עם הקבלות שלו.`}
     >
       {smart.status}
-      <TextField label="מה נעשה" value={draft.title} onChangeText={setTitle} error={error} />
-      <View style={styles.chips}>
-        {SUGGESTIONS.map((s) => (
-          <Chip key={s} label={s} selected={draft.title === s} onPress={() => setTitle(s)} />
-        ))}
-      </View>
-      <DateField
-        label={from ? 'מתי זה בוצע?' : 'תאריך הטיפול'}
-        value={draft.date}
-        onChange={(v) => set('date', v || todayISO())}
-        max={todayISO()}
-      />
-      <TextField label="מוסך" value={draft.garage ?? ''} onChangeText={(v) => set('garage', v || undefined)} />
-      <View style={styles.row}>
-        <NumberField label="קילומטראז׳" suffix="ק״מ" value={draft.odometer} onChangeValue={(v) => set('odometer', v)} style={styles.flex} />
-        <NumberField label="עלות" suffix="₪" decimal value={draft.cost} onChangeValue={(v) => set('cost', v)} style={styles.flex} />
-      </View>
+      <TitleInput value={draft.title} onChangeText={setTitle} placeholder="מה נעשה?" error={error} />
+      <TileStrip tiles={SUGGESTIONS} selected={draft.title} onSelect={setTitle} />
 
-      <PhotoStrip label="קבלות ותמונות" photos={draft.photos} onChange={(p) => set('photos', p)} />
+      <FieldGroup>
+        <DateField
+          variant="row"
+          label={from ? 'מתי בוצע' : 'תאריך'}
+          value={draft.date}
+          detail={agoLabel(draft.date)}
+          onChange={(v) => set('date', v || todayISO())}
+          max={todayISO()}
+          clearable={false}
+        />
+        <InputRow label="מוסך" value={draft.garage ?? ''} onChangeText={(v) => set('garage', v || undefined)} placeholder="שם המוסך" />
+        {garages.length > 0 && !garages.some((g) => g.value === draft.garage) ? (
+          <GroupBlock>
+            <TileStrip tiles={garages} selected={draft.garage} onSelect={(g) => set('garage', g)} bleed={false} />
+          </GroupBlock>
+        ) : null}
+        <PairRow>
+          <NumberCell
+            label="קילומטראז׳"
+            suffix="ק״מ"
+            value={draft.odometer}
+            onChangeValue={(v) => set('odometer', v)}
+            placeholder={car.odometer ? formatNumber(car.odometer) : undefined}
+          />
+          <NumberCell label="עלות" suffix="₪" decimal value={draft.cost} onChangeValue={(v) => set('cost', v)} />
+        </PairRow>
+      </FieldGroup>
+
+      <PhotoStrip compact label="קבלות ותמונות" photos={draft.photos} onChange={(p) => set('photos', p)} />
       {smart.sheet}
 
-      <SectionHeader title="הטיפול הבא" />
-      <DateField
-        label="מועד הטיפול הבא"
-        value={draft.nextDueDate ?? ''}
-        onChange={(v) => set('nextDueDate', v || undefined)}
-        presets={EXPIRY_PRESETS}
-        clearable
-        hint="נזכיר לכם כשהוא מתקרב"
-      />
-      <TextField label="הערות" value={draft.notes ?? ''} onChangeText={(v) => set('notes', v || undefined)} multiline />
-    </FormScreen>
+      <FieldGroup>
+        <DateField
+          variant="row"
+          label="הטיפול הבא"
+          placeholder="בלי תזכורת"
+          value={draft.nextDueDate ?? ''}
+          detail="נזכיר לכם"
+          onChange={(v) => set('nextDueDate', v || undefined)}
+          presets={EXPIRY_PRESETS}
+        />
+        <InputRow label="הערות" value={draft.notes ?? ''} onChangeText={(v) => set('notes', v || undefined)} multiline placeholder="מה עוד כדאי לזכור" />
+      </FieldGroup>
+    </FormSheet>
   )
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-  flex: { flex: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-})

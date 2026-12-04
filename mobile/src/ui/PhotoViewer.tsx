@@ -5,6 +5,7 @@ import { Modal, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
 import PagerView from 'react-native-pager-view'
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
+import { spring } from '../theme/tokens'
 import { scheduleOnRN } from 'react-native-worklets'
 import { sharePhoto } from '../data/sharePhoto'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -121,8 +122,8 @@ function ZoomableImage({
     .onEnd(() => {
       if (scale.value <= 1.05) return reset()
       savedScale.value = scale.value
-      x.value = withSpring(clamp(x.value, scale.value, width))
-      y.value = withSpring(clamp(y.value, scale.value, height))
+      x.value = withSpring(clamp(x.value, scale.value, width), spring.glide)
+      y.value = withSpring(clamp(y.value, scale.value, height), spring.glide)
       savedX.value = clamp(x.value, scale.value, width)
       savedY.value = clamp(y.value, scale.value, height)
       scheduleOnRN(onZoomChange, true)

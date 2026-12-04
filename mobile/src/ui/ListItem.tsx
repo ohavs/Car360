@@ -70,7 +70,7 @@ export function ListItem({
 
   if (onPress || onLongPress) {
     return (
-      <Touchable onPress={onPress} onLongPress={onLongPress} accessibilityRole="button" accessibilityLabel={title} style={styles.row}>
+      <Touchable feedback="ripple" onPress={onPress} onLongPress={onLongPress} accessibilityRole="button" accessibilityLabel={title} style={styles.row}>
         {body}
       </Touchable>
     )

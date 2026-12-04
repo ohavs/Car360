@@ -10,6 +10,7 @@ import { Button } from './Button'
 import { Chip } from './choices'
 import { Touchable } from './Pressable'
 import { FieldTrigger } from './Select'
+import { PressRow } from './form'
 import { Sheet } from './Sheet'
 import { Text } from './Text'
 
@@ -65,8 +66,17 @@ export function DateField({
   error,
   hint,
   clearable = true,
+  variant = 'field',
+  detail,
+  placeholder,
 }: {
   label: string
+  /** field: an outlined field of its own. row: a row inside a FieldGroup */
+  variant?: 'field' | 'row'
+  /** row only: quiet text after the date, e.g. "לפני 5 חודשים" */
+  detail?: string
+  /** row only: shown when there is no date */
+  placeholder?: string
   /** ISO yyyy-mm-dd, '' for none */
   value: string
   onChange: (iso: string) => void
@@ -79,8 +89,20 @@ export function DateField({
 }) {
   const [open, setOpen] = useState(false)
   const { colors } = useTheme()
+  const trigger =
+    variant === 'row' ? (
+      <PressRow
+        label={label}
+        value={formatDateHe(value)}
+        detail={value ? detail : undefined}
+        placeholder={placeholder}
+        onPress={() => setOpen(true)}
+        onClear={clearable ? () => onChange('') : undefined}
+      />
+    ) : null
   return (
     <>
+      {trigger ?? (
       <FieldTrigger
         label={label}
         valueText={formatDateHe(value)}
@@ -105,6 +127,7 @@ export function DateField({
           ) : undefined
         }
       />
+      )}
       {open && (
         <CalendarSheet
           title={label}
@@ -159,7 +182,7 @@ function CalendarSheet({
   }, [view])
 
   const step = (delta: number) => {
-    haptic.selection()
+    haptic.tick()
     setView((v) => {
       const m = v.m + delta
       return m < 0 ? { y: v.y - 1, m: 11 } : m > 11 ? { y: v.y + 1, m: 0 } : { ...v, m }
@@ -199,7 +222,7 @@ function CalendarSheet({
           </Touchable>
           <Touchable
             onPress={() => {
-              haptic.toggle()
+              haptic.light()
               setYears((v) => !v)
             }}
             accessibilityLabel="בחירת שנה"
@@ -223,7 +246,7 @@ function CalendarSheet({
                 <Touchable
                   key={y}
                   onPress={() => {
-                    haptic.selection()
+                    haptic.tick()
                     setView((v) => ({ ...v, y }))
                     setYears(false)
                   }}
@@ -258,7 +281,7 @@ function CalendarSheet({
                       <Touchable
                         disabled={off}
                         onPress={() => {
-                          haptic.selection()
+                          haptic.tick()
                           onPick(iso)
                         }}
                         accessibilityLabel={`${d} ב${MONTHS[view.m]} ${view.y}`}
@@ -301,7 +324,7 @@ function Wheel({ count, value, onChange }: { count: number; value: number; onCha
     const i = Math.max(0, Math.min(count - 1, Math.round(e.nativeEvent.contentOffset.y / ROW)))
     if (i !== last.current) {
       last.current = i
-      haptic.selection()
+      haptic.tick()
       onChange(i)
     }
   }

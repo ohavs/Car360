@@ -3,7 +3,6 @@ import { useRef, useState, type ReactNode } from 'react'
 import { I18nManager, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { haptic } from '../lib/haptics'
 import { useTheme } from '../theme/ThemeProvider'
 import { radius, space } from '../theme/tokens'
 import { Radio } from './choices'
@@ -108,7 +107,6 @@ export function Dropdown<T extends string>({
       const below = y + height + 4
       const above = below + menuH > screenH - insets.bottom - 16
       setMenu({ x, y: above ? y - menuH - 4 : below, width, above })
-      haptic.toggle()
     })
   }
 
@@ -146,10 +144,9 @@ export function Dropdown<T extends string>({
               {options.map((o) => {
                 const active = o.value === value
                 return (
-                  <Touchable
+                  <Touchable feedback="ripple"
                     key={o.value}
                     onPress={() => {
-                      haptic.selection()
                       onChange(o.value)
                       setMenu(null)
                     }}
@@ -205,10 +202,9 @@ export function SheetSelect<T extends string>({
       <Sheet visible={open} onClose={() => setOpen(false)} title={label}>
         <View>
           {options.map((o) => (
-            <Touchable
+            <Touchable feedback="ripple"
               key={o.value}
               onPress={() => {
-                haptic.selection()
                 onChange(o.value)
                 setOpen(false)
               }}

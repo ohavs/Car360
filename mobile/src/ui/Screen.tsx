@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router'
 import { ArrowRight } from 'lucide-react-native'
-import { createContext, useState, type ReactNode, type Ref } from 'react'
+import { createContext, useContext, useState, type ReactNode, type Ref } from 'react'
 import { RefreshControl, StyleSheet, View } from 'react-native'
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '../theme/ThemeProvider'
 import { space } from '../theme/tokens'
+import { reportScroll, TabInset } from './chrome'
 import { IconButton } from './IconButton'
 import { Text } from './Text'
 
@@ -75,6 +76,8 @@ export function Screen({
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const [openedAt] = useState(() => Date.now())
+  // on a tab screen the content scrolls under the floating pill
+  const tabInset = useContext(TabInset)
   return (
     <ScreenOpenedAt.Provider value={openedAt}>
       <View style={[styles.root, { backgroundColor: colors.background, paddingTop: insets.top }]}>
@@ -84,8 +87,10 @@ export function Screen({
           ref={scrollRef}
           bottomOffset={space.xxxl}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xxxl + (fab ? 72 : 0) }]}
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + tabInset + space.xxxl + (fab ? 72 : 0) }]}
           showsVerticalScrollIndicator={false}
+          onScroll={tabInset ? (e) => reportScroll(e.nativeEvent.contentOffset.y) : undefined}
+          scrollEventThrottle={tabInset ? 32 : undefined}
           refreshControl={
             onRefresh ? (
               <RefreshControl

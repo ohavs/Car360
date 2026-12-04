@@ -1,16 +1,18 @@
 import {
   BottomSheetBackdrop,
+  BottomSheetFooter,
   BottomSheetModal,
   BottomSheetScrollView,
+  useBottomSheetSpringConfigs,
   type BottomSheetBackdropProps,
+  type BottomSheetFooterProps,
 } from '@gorhom/bottom-sheet'
 import { X } from 'lucide-react-native'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BackHandler, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { haptic } from '../lib/haptics'
 import { useTheme } from '../theme/ThemeProvider'
-import { radius, space } from '../theme/tokens'
+import { radius, space, spring } from '../theme/tokens'
 import { ConfirmDialog } from './Dialog'
 import { IconButton } from './IconButton'
 import { Text } from './Text'
@@ -29,21 +31,41 @@ export function Sheet({
   dirty = false,
   footer,
   contentPanning = true,
+  size = 'auto',
+  subtitle,
+  headerActions,
+  onDismissed,
 }: {
   visible: boolean
   onClose: () => void
   title?: string
+  /** a quiet line under the title (e.g. the car) */
+  subtitle?: string
+  /** before the ✕ (e.g. delete) */
+  headerActions?: ReactNode
+  /** after the closing animation has finished, however it was closed */
+  onDismissed?: () => void
   children: ReactNode
   dirty?: boolean
   /** pinned under the content (e.g. the save button) */
   footer?: ReactNode
   /** false when the content scrolls on its own (pickers): only the handle drags the sheet */
   contentPanning?: boolean
+  /**
+   * auto: as tall as its content (choices, short tasks).
+   * full: nearly the whole screen, for an editor - the screen behind stays
+   * where it was, so after saving you are back exactly where you left off.
+   */
+  size?: 'auto' | 'full'
 }) {
   const ref = useRef<BottomSheetModal>(null)
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const [confirming, setConfirming] = useState(false)
+  // a large surface glides in: the same spring as everything else that size
+  const animationConfigs = useBottomSheetSpringConfigs({ ...spring.glide, overshootClamping: true })
+  // the pinned footer's height, kept clear at the end of the content
+  const [footerHeight, setFooterHeight] = useState(0)
 
   // Only dismiss what was presented: dismiss() on a never-shown modal leaves
   // it stuck in "dismissing", and the next present() is silently dropped
@@ -51,7 +73,6 @@ export function Sheet({
   useEffect(() => {
     if (visible && !presented.current) {
       presented.current = true
-      haptic.toggle()
       ref.current?.present()
     } else if (!visible && presented.current) {
       presented.current = false
@@ -88,6 +109,22 @@ export function Sheet({
     [requestClose],
   )
 
+  // the footer (the save button) stays pinned to the bottom - above the
+  // keyboard when it is open - instead of scrolling away with the content
+  const renderFooter = useCallback(
+    (props: BottomSheetFooterProps) => (
+      <BottomSheetFooter {...props}>
+        <View
+          onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}
+          style={[styles.footer, { backgroundColor: colors.background, paddingBottom: insets.bottom + space.md }]}
+        >
+          {footer}
+        </View>
+      </BottomSheetFooter>
+    ),
+    [footer, colors.background, insets.bottom],
+  )
+
   return (
     <BottomSheetModal
       ref={ref}
@@ -98,11 +135,16 @@ export function Sheet({
         const wasOpen = presented.current
         presented.current = false
         if (wasOpen && visible) onClose()
+        onDismissed?.()
       }}
       // with unsaved changes a swipe must not throw the work away
       enablePanDownToClose={!dirty}
       enableContentPanningGesture={contentPanning}
       backdropComponent={backdrop}
+      footerComponent={footer ? renderFooter : undefined}
+      animationConfigs={animationConfigs}
+      enableDynamicSizing={size === 'auto'}
+      snapPoints={size === 'full' ? ['94%'] : undefined}
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
       android_keyboardInputMode="adjustResize"
@@ -112,18 +154,28 @@ export function Sheet({
       <InSheetContext.Provider value>
         <BottomSheetScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: footer ? footerHeight + space.lg : insets.bottom + space.xl },
+          ]}
         >
           {title ? (
             <View style={styles.header}>
-              <Text variant="title" style={styles.title} accessibilityRole="header">
-                {title}
-              </Text>
+              <View style={styles.title}>
+                <Text variant="title" accessibilityRole="header" numberOfLines={1}>
+                  {title}
+                </Text>
+                {subtitle ? (
+                  <Text variant="caption" tone="muted" numberOfLines={1}>
+                    {subtitle}
+                  </Text>
+                ) : null}
+              </View>
+              {headerActions}
               <IconButton icon={X} label="סגירה" tonal onPress={requestClose} />
             </View>
           ) : null}
           {children}
-          {footer ? <View style={styles.footer}>{footer}</View> : null}
         </BottomSheetScrollView>
       </InSheetContext.Provider>
       <ConfirmDialog
@@ -156,6 +208,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   footer: {
-    marginTop: space.sm,
+    paddingHorizontal: space.xl,
+    paddingTop: space.sm,
   },
 })

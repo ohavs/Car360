@@ -32,7 +32,7 @@ export function Card({
 
   if (onPress || onLongPress) {
     return (
-      <Touchable feedback="scale" onPress={onPress} onLongPress={onLongPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={body}>
+      <Touchable large onPress={onPress} onLongPress={onLongPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={body}>
         {children}
       </Touchable>
     )

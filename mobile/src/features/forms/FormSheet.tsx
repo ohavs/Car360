@@ -1,0 +1,106 @@
+import { useNavigation } from 'expo-router'
+import { Trash2 } from 'lucide-react-native'
+import { useCallback, useState, type ReactNode } from 'react'
+import { StyleSheet, View } from 'react-native'
+import { space } from '../../theme/tokens'
+import { Button, ConfirmDialog, IconButton, Sheet, Text } from '../../ui'
+
+/**
+ * An editor route shown as a full-height sheet over the screen it was opened
+ * from (the route is a transparent modal - see app/_layout).
+ *
+ * Swipe down, the scrim, ✕ and Android back all close it through the sheet's
+ * one exit gate, which asks first only when something would be lost. The
+ * route is popped only after the sheet has finished gliding away, so the
+ * screen behind never jumps. Save and delete close it directly: there is
+ * nothing to lose.
+ */
+export function useSheetRoute() {
+  const navigation = useNavigation()
+  const [visible, setVisible] = useState(true)
+  const close = useCallback(() => setVisible(false), [])
+  const onDismissed = useCallback(() => {
+    if (navigation.canGoBack()) navigation.goBack()
+  }, [navigation])
+  return { visible, close, onDismissed }
+}
+
+export function FormSheet({
+  title,
+  subtitle,
+  dirty,
+  saving,
+  saveLabel,
+  onSave,
+  saveHint,
+  onDelete,
+  deleteTitle,
+  deleteMessage,
+  route,
+  children,
+}: {
+  title: string
+  subtitle?: string
+  dirty: boolean
+  saving: boolean
+  /** says what will happen: "שמירת טיפול · 10.7 · 927 ₪" */
+  saveLabel: string
+  onSave: () => void
+  /** what is still missing, under the button */
+  saveHint?: string | null
+  onDelete?: () => void
+  deleteTitle?: string
+  deleteMessage?: string
+  route: ReturnType<typeof useSheetRoute>
+  children: ReactNode
+}) {
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  return (
+    <Sheet
+      visible={route.visible}
+      size="full"
+      title={title}
+      subtitle={subtitle}
+      dirty={dirty && !saving}
+      onClose={route.close}
+      onDismissed={route.onDismissed}
+      headerActions={
+        onDelete ? (
+          <IconButton icon={Trash2} label="מחיקה" danger onPress={() => setConfirmDelete(true)} />
+        ) : undefined
+      }
+      footer={
+        <View style={styles.footer}>
+          <Button label={saveLabel} variant="filled" size="large" loading={saving} onPress={onSave} style={styles.save} />
+          {saveHint ? (
+            <Text variant="caption" tone="danger" align="center">
+              {saveHint}
+            </Text>
+          ) : null}
+        </View>
+      }
+    >
+      {children}
+      {onDelete && (
+        <ConfirmDialog
+          visible={confirmDelete}
+          title={deleteTitle ?? 'למחוק?'}
+          message={deleteMessage ?? 'אי אפשר לשחזר אחרי המחיקה.'}
+          confirmLabel="מחיקה"
+          destructive
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={() => {
+            setConfirmDelete(false)
+            onDelete()
+          }}
+        />
+      )}
+    </Sheet>
+  )
+}
+
+const styles = StyleSheet.create({
+  footer: { gap: space.xs },
+  save: { alignSelf: 'stretch' },
+})

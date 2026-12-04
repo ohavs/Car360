@@ -1,7 +1,8 @@
 import { AlertTriangle, CheckCircle2, Info, type LucideIcon } from 'lucide-react-native'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated, { FadeInDown, FadeOutDown, LinearTransition } from 'react-native-reanimated'
+import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle } from 'react-native-reanimated'
+import { navHidden, TabInset } from './chrome'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { haptic } from '../lib/haptics'
 import { useTheme } from '../theme/ThemeProvider'
@@ -37,7 +38,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
 
   const show = useCallback((message: string, options: SnackOptions = {}) => {
     if (options.tone === 'error') haptic.error()
-    else if (options.tone === 'success') haptic.success()
+    else if (options.tone === 'success') haptic.medium()
     setSnack({ id: ++counter.current, message, ...options })
   }, [])
 
@@ -114,14 +115,13 @@ export function FAB({
 }) {
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
+  // over a tab screen the FAB floats above the pill, and follows it down when it folds
+  const tabInset = useContext(TabInset)
+  const follow = useAnimatedStyle(() => ({ transform: [{ translateY: navHidden.value * tabInset }] }))
   return (
-    <Animated.View
-      layout={LinearTransition.duration(200)}
-      style={[styles.fabHost, { bottom: insets.bottom + space.lg + bottomOffset }]}
-    >
+    <Animated.View style={[styles.fabHost, { bottom: insets.bottom + space.lg + tabInset + bottomOffset }, follow]}>
       <Touchable
         onPress={() => {
-          haptic.toggle()
           onPress()
         }}
         accessibilityRole="button"

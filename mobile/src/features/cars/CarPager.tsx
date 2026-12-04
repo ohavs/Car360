@@ -41,7 +41,7 @@ export function CarPager({
         onPageSelected={(e) => {
           const car = cars[e.nativeEvent.position]
           if (car && car.id !== activeId) {
-            haptic.selection()
+            haptic.light()
             onChange(car.id)
           }
         }}

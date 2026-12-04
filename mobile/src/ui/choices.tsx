@@ -4,7 +4,7 @@ import { I18nManager, ScrollView, StyleSheet, View } from 'react-native'
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
 import { haptic } from '../lib/haptics'
 import { useTheme } from '../theme/ThemeProvider'
-import { radius, space } from '../theme/tokens'
+import { radius, space, spring } from '../theme/tokens'
 import { Touchable } from './Pressable'
 import { Text } from './Text'
 
@@ -32,7 +32,7 @@ export function Switch({
   const progress = useSharedValue(value ? 1 : 0)
 
   useEffect(() => {
-    progress.value = withSpring(value ? 1 : 0, { damping: 18, stiffness: 260 })
+    progress.value = withSpring(value ? 1 : 0, spring.snap)
   }, [value, progress])
 
   const direction = I18nManager.isRTL ? -1 : 1
@@ -56,7 +56,7 @@ export function Switch({
       borderless
       disabled={disabled}
       onPress={() => {
-        haptic.toggle()
+        haptic.light()
         onValueChange(!value)
       }}
       accessibilityRole="switch"
@@ -106,7 +106,7 @@ export function SegmentedButtons<T extends string>({
             key={o.value}
             onPress={() => {
               if (active) return
-              haptic.selection()
+              haptic.light()
               onChange(o.value)
             }}
             accessibilityRole="radio"
@@ -151,7 +151,7 @@ export function Chip({
   return (
     <Touchable
       onPress={() => {
-        haptic.selection()
+        haptic.light()
         onPress()
       }}
       accessibilityRole="button"

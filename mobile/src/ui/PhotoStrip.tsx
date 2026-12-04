@@ -20,11 +20,14 @@ export function PhotoStrip({
   onChange,
   label = 'תמונות',
   multiple = true,
+  compact = false,
 }: {
   photos: string[]
   onChange: (photos: string[]) => void
   label?: string
   multiple?: boolean
+  /** a grouped form: smaller thumbnails, and the empty state is one line of pills, not four big tiles */
+  compact?: boolean
 }) {
   const { colors } = useTheme()
   const snack = useSnackbar()
@@ -50,7 +53,7 @@ export function PhotoStrip({
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
         {photos.map((uri, i) => (
           <View key={`${i}-${uri.slice(-16)}`}>
-            <Touchable feedback="scale" onPress={() => setViewing(i)} accessibilityLabel={`תמונה ${i + 1}`} style={styles.thumb}>
+            <Touchable onPress={() => setViewing(i)} accessibilityLabel={`תמונה ${i + 1}`} style={[styles.thumb, compact && styles.small]}>
               <Image source={uri} style={styles.image} contentFit="cover" />
             </Touchable>
             <Touchable
@@ -64,7 +67,23 @@ export function PhotoStrip({
             </Touchable>
           </View>
         ))}
-        {photos.length === 0 ? (
+        {photos.length === 0 && compact ? (
+          // nothing attached yet: every way in is in sight, in one short line
+          SOURCES.map((x) => (
+            <Touchable
+              key={x.source}
+              onPress={() => void add(x.source)}
+              accessibilityRole="button"
+              accessibilityLabel={`${label}: ${x.label}`}
+              style={[styles.pill, { backgroundColor: colors.surface, borderColor: colors.outline }]}
+            >
+              <x.icon size={18} color={colors.onSurfaceVariant} strokeWidth={1.9} />
+              <Text variant="label" tone="onSurface">
+                {x.label}
+              </Text>
+            </Touchable>
+          ))
+        ) : photos.length === 0 ? (
           // nothing attached yet: every way in is in sight, PDF included
           SOURCES.map((x) => (
             <Touchable
@@ -87,7 +106,7 @@ export function PhotoStrip({
             onPress={() => setChoosing(true)}
             accessibilityRole="button"
             accessibilityLabel={`הוספת ${label}`}
-            style={[styles.thumb, styles.add, { backgroundColor: colors.surfaceContainer, borderColor: colors.outline }]}
+            style={[styles.thumb, compact && styles.small, styles.add, { backgroundColor: colors.surfaceContainer, borderColor: colors.outline }]}
           >
             <ImagePlus size={24} color={colors.onSurfaceVariant} strokeWidth={1.8} />
           </Touchable>
@@ -147,6 +166,16 @@ const styles = StyleSheet.create({
   root: { gap: space.sm },
   strip: { gap: space.sm, paddingTop: 6 },
   thumb: { width: 80, height: 80, borderRadius: radius.md, overflow: 'hidden' },
+  small: { width: 64, height: 64 },
+  pill: {
+    height: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingHorizontal: space.md,
+    borderRadius: radius.full,
+    borderWidth: 1,
+  },
   image: { width: '100%', height: '100%' },
   add: { alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderStyle: 'dashed' },
   remove: {

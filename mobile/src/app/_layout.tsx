@@ -50,6 +50,13 @@ function usePhotoMigration(uid: string | null) {
   }, [ready, uid])
 }
 
+const EDITOR_SHEET = {
+  presentation: 'transparentModal',
+  // the sheet glides in on its own; the route itself just appears
+  animation: 'none',
+  contentStyle: { backgroundColor: 'transparent' },
+} as const
+
 function RootNavigator() {
   const { user, loading } = useAuth()
   const { colors, dark } = useTheme()
@@ -95,7 +102,8 @@ function RootNavigator() {
           <Stack.Screen name="search" options={{ animation: 'fade' }} />
           <Stack.Screen name="car/new" />
           <Stack.Screen name="car/[id]/edit" />
-          <Stack.Screen name="car/[id]/service-edit" />
+          {/* an editor is a sheet over the screen it was opened from */}
+          <Stack.Screen name="car/[id]/service-edit" options={EDITOR_SHEET} />
           <Stack.Screen name="car/[id]/insurance-edit" />
         </Stack.Protected>
         <Stack.Protected guard={!user}>

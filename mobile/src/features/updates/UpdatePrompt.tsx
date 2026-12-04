@@ -23,7 +23,7 @@ export function UpdatePrompt() {
   const open = code !== null && code > dismissed
 
   useEffect(() => {
-    if (open) haptic.toggle()
+    if (open) haptic.light()
   }, [open])
 
   const later = () => {

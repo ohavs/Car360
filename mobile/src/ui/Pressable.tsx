@@ -1,6 +1,7 @@
 import { Pressable as RNPressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native'
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
 import { useTheme } from '../theme/ThemeProvider'
+import { pressScale, spring } from '../theme/tokens'
 
 const AnimatedPressable = Animated.createAnimatedComponent(RNPressable)
 
@@ -12,19 +13,21 @@ export interface TouchableProps extends Omit<PressableProps, 'style'> {
   borderless?: boolean
   /**
    * How a press shows:
-   * - ripple: the Android ink, for rows and buttons
-   * - scale: the thing itself sinks a little — for cards, images, tiles,
-   *   where a ripple would paint a rectangle over them
+   * - scale (default): the thing itself sinks and springs back on TAP —
+   *   buttons, cards, tiles, chips, images
+   * - ripple: the Android ink, only for full-width list rows
    * - none: no visual (the target shows its own state, e.g. tabs)
    */
   feedback?: 'ripple' | 'scale' | 'none'
+  /** a large surface (card, tile) sinks less */
+  large?: boolean
 }
 
 /** Every tappable thing goes through here, so every one of them answers a
  *  touch the same way, in the theme's colours — never the grey default. */
-export function Touchable({ feedback = 'ripple', ...props }: TouchableProps) {
+export function Touchable({ feedback = 'scale', ...props }: TouchableProps) {
   if (feedback === 'scale') return <ScaleTouchable {...props} />
-  const { style, rippleColor, borderless = false, disabled, ...rest } = props
+  const { style, rippleColor, borderless = false, disabled, large: _large, ...rest } = props
   return (
     <RippleTouchable
       style={style}
@@ -64,22 +67,23 @@ function ScaleTouchable({
   disabled,
   rippleColor: _rippleColor,
   borderless: _borderless,
+  large = false,
   ...props
 }: Omit<TouchableProps, 'feedback'>) {
   const pressed = useSharedValue(0)
+  const depth = 1 - (large ? pressScale.large : pressScale.regular)
   const animated = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 - pressed.value * 0.035 }],
-    opacity: 1 - pressed.value * 0.08,
+    transform: [{ scale: 1 - pressed.value * depth }],
   }))
   return (
     <AnimatedPressable
       disabled={disabled}
       onPressIn={(e) => {
-        pressed.value = withTiming(1, { duration: 90 })
+        pressed.value = withSpring(1, spring.tap)
         onPressIn?.(e)
       }}
       onPressOut={(e) => {
-        pressed.value = withSpring(0, { damping: 14, stiffness: 320 })
+        pressed.value = withSpring(0, spring.tap)
         onPressOut?.(e)
       }}
       style={[style, animated]}
