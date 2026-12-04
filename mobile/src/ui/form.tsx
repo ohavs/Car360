@@ -278,6 +278,54 @@ export function PressRow({
   )
 }
 
+/**
+ * A fact, read-only: label at the start, value after it. `block` puts a long
+ * text (notes) under its label at the full width. With onPress (a phone, a
+ * link, a date) the row opens it.
+ */
+export function InfoRow({
+  label,
+  value,
+  trailing,
+  onPress,
+  block,
+  ltr,
+}: {
+  label: string
+  value: string
+  trailing?: ReactNode
+  onPress?: () => void
+  block?: boolean
+  ltr?: boolean
+}) {
+  const body = block ? (
+    <>
+      <Text variant="caption" tone="onSurfaceVariant">
+        {label}
+      </Text>
+      <Text variant="body">{value}</Text>
+    </>
+  ) : (
+    <>
+      <Text variant="label" tone="onSurfaceVariant" style={styles.rowLabel}>
+        {label}
+      </Text>
+      <Text variant="bodyStrong" numberOfLines={2} style={[styles.infoValue, ltr && styles.ltr]}>
+        {value}
+      </Text>
+      {trailing}
+    </>
+  )
+  const style = block ? styles.textBlock : styles.row
+  return onPress ? (
+    <Touchable feedback="ripple" onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} style={style}>
+      {body}
+    </Touchable>
+  ) : (
+    <View style={style}>{body}</View>
+  )
+}
+
 /** A toggle as a row: the label, a quiet detail, and the switch at the end. */
 export function SwitchRow({
   label,
@@ -403,6 +451,7 @@ const styles = StyleSheet.create({
   blockInput: { minHeight: 24, paddingVertical: 0, paddingHorizontal: 0, textAlign: 'right' },
   ltr: { writingDirection: 'ltr' },
   switchText: { flex: 1, gap: 2 },
+  infoValue: { flex: 1, textAlign: 'right' },
   pressValue: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
   clear: { width: 32, height: 32, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   pair: { flexDirection: 'row', alignItems: 'stretch' },

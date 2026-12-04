@@ -1,23 +1,14 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { CalendarDays, Car as CarIcon, FileBadge, FileSearch, FileText, LifeBuoy, Pencil, Share2, Shield, Wrench, Fuel, Hash, Link2, Palette, Phone, StickyNote, type LucideIcon } from 'lucide-react-native'
+import { Car as CarIcon, FileSearch, FileText, LifeBuoy, Pencil, Share2, Shield, Wrench } from 'lucide-react-native'
 import { Linking, StyleSheet, View } from 'react-native'
 import { carDisplayName } from '@shared/reminders'
-import type { InfoBlock } from '@shared/types'
 import { dueLabel, dueStatus, formatDate } from '@shared/utils'
 import { TestSheet } from '../../../features/cars/TestSheet'
 import { ShareSheet } from '../../../features/share/ShareSheet'
 import { useCarParam } from '../../../features/cars/useCarParam'
 import { space } from '../../../theme/tokens'
-import { AppBar, CarImage, Card, EmptyState, IconButton, ListItem, NavTile, Plate, Screen, SectionHeader, StatusChip, Text, TileGrid } from '../../../ui'
-
-const BLOCK_ICON: Record<InfoBlock['type'], LucideIcon> = {
-  text: StickyNote,
-  number: Hash,
-  date: CalendarDays,
-  phone: Phone,
-  link: Link2,
-}
+import { AppBar, CarImage, EmptyState, FieldGroup, IconButton, InfoRow, NavTile, Plate, Screen, StatusChip, TileGrid } from '../../../ui'
 
 export default function CarDetailsScreen() {
   const { car, loading } = useCarParam()
@@ -33,12 +24,12 @@ export default function CarDetailsScreen() {
   }
 
   const specs = [
-    car.make && { icon: CarIcon, title: 'יצרן ודגם', value: `${car.make} ${car.model}`.trim() },
-    car.year && { icon: CalendarDays, title: 'שנת ייצור', value: String(car.year) },
-    car.color && { icon: Palette, title: 'צבע', value: car.color },
-    car.fuelType && { icon: Fuel, title: 'סוג דלק', value: car.fuelType },
-    car.vin && { icon: Hash, title: 'מספר שלדה', value: car.vin },
-  ].filter(Boolean) as { icon: LucideIcon; title: string; value: string }[]
+    car.make && { title: 'יצרן ודגם', value: `${car.make} ${car.model}`.trim() },
+    car.year && { title: 'שנת ייצור', value: String(car.year) },
+    car.color && { title: 'צבע', value: car.color },
+    car.fuelType && { title: 'סוג דלק', value: car.fuelType },
+    car.vin && { title: 'מספר שלדה', value: car.vin, ltr: true },
+  ].filter(Boolean) as { title: string; value: string; ltr?: boolean }[]
 
   return (
     <Screen
@@ -69,67 +60,54 @@ export default function CarDetailsScreen() {
         <NavTile icon={Share2} label="שיתוף" onPress={() => setSharing(true)} />
       </TileGrid>
 
-      <Card padded={false}>
-        <ListItem
-          icon={CalendarDays}
-          title="תוקף טסט"
-          subtitle={car.testExpiry ? formatDate(car.testExpiry) : 'לא הוזן תאריך'}
+      <FieldGroup title="תוקף">
+        <InfoRow
+          label="טסט"
+          value={car.testExpiry ? formatDate(car.testExpiry) : 'לא הוזן'}
           trailing={car.testExpiry ? <StatusChip tone={dueStatus(car.testExpiry)} label={dueLabel(car.testExpiry)} /> : undefined}
           onPress={() => setDateSheet('test')}
         />
-        {car.licenseExpiry ? (
-          <ListItem
-            icon={FileBadge}
-            title="תוקף רישיון רכב"
-            subtitle={formatDate(car.licenseExpiry)}
-            trailing={<StatusChip tone={dueStatus(car.licenseExpiry)} label={dueLabel(car.licenseExpiry)} />}
-            onPress={() => setDateSheet('license')}
-          />
-        ) : null}
-      </Card>
+        <InfoRow
+          label="רישיון רכב"
+          value={car.licenseExpiry ? formatDate(car.licenseExpiry) : 'לא הוזן'}
+          trailing={car.licenseExpiry ? <StatusChip tone={dueStatus(car.licenseExpiry)} label={dueLabel(car.licenseExpiry)} /> : undefined}
+          onPress={() => setDateSheet('license')}
+        />
+      </FieldGroup>
 
       {specs.length > 0 && (
-        <>
-          <SectionHeader title="מפרט" />
-          <Card padded={false}>
-            {specs.map((s) => (
-              <ListItem key={s.title} icon={s.icon} title={s.value} subtitle={s.title} />
-            ))}
-          </Card>
-        </>
+        <FieldGroup title="מפרט">
+          {specs.map((s) => (
+            <InfoRow key={s.title} label={s.title} value={s.value} ltr={s.ltr} />
+          ))}
+        </FieldGroup>
       )}
 
       {car.blocks.length > 0 && (
-        <>
-          <SectionHeader title="בלוקי מידע" />
-          <Card padded={false}>
-            {car.blocks.map((b) => (
-              <ListItem
-                key={b.id}
-                icon={BLOCK_ICON[b.type]}
-                title={b.type === 'date' ? formatDate(b.value) : b.value || '—'}
-                subtitle={b.title}
-                trailing={b.type === 'date' && b.value ? <StatusChip tone={dueStatus(b.value)} label={dueLabel(b.value)} /> : undefined}
-                onPress={
-                  b.type === 'phone' && b.value
-                    ? () => void Linking.openURL(`tel:${b.value}`)
-                    : b.type === 'link' && b.value
-                      ? () => void Linking.openURL(b.value)
-                      : undefined
-                }
-              />
-            ))}
-          </Card>
-        </>
+        <FieldGroup title="פרטים נוספים">
+          {car.blocks.map((b) => (
+            <InfoRow
+              key={b.id}
+              label={b.title}
+              value={(b.type === 'date' ? formatDate(b.value) : b.value) || '—'}
+              ltr={b.type === 'phone' || b.type === 'link' || b.type === 'number'}
+              trailing={b.type === 'date' && b.value ? <StatusChip tone={dueStatus(b.value)} label={dueLabel(b.value)} /> : undefined}
+              onPress={
+                b.type === 'phone' && b.value
+                  ? () => void Linking.openURL(`tel:${b.value}`)
+                  : b.type === 'link' && b.value
+                    ? () => void Linking.openURL(b.value)
+                    : undefined
+              }
+            />
+          ))}
+        </FieldGroup>
       )}
 
       {car.notes ? (
-        <>
-          <SectionHeader title="הערות" />
-          <Card>
-            <Text variant="body">{car.notes}</Text>
-          </Card>
-        </>
+        <FieldGroup>
+          <InfoRow block label="הערות" value={car.notes} />
+        </FieldGroup>
       ) : null}
       {sharing && <ShareSheet car={car} onClose={() => setSharing(false)} />}
       {dateSheet && <TestSheet car={car} kind={dateSheet} onClose={() => setDateSheet(null)} />}
