@@ -4,8 +4,8 @@ import { StyleSheet, View } from 'react-native'
 import type { DerivedReminder } from '@shared/types'
 import { dueLabel, dueStatus, formatDate } from '@shared/utils'
 import { useTheme } from '../../theme/ThemeProvider'
-import { icon, radius, space } from '../../theme/tokens'
-import { Card, StatusDot, Text, Touchable } from '../../ui'
+import { icon, space } from '../../theme/tokens'
+import { ActionPill, Card, StatusDot, Text, Touchable } from '../../ui'
 import type { QuickAction } from '../reminders/useReminderOpener'
 
 /**
@@ -57,7 +57,6 @@ export function AttentionCard({
         {due.slice(0, max).map((r, i) => {
           const tone = dueStatus(r.dueDate)
           const act = action(r)
-          const ActIcon = act.icon
           return (
             <View key={r.key}>
               {i > 0 && <View style={[styles.divider, { backgroundColor: colors.outline }]} />}
@@ -77,16 +76,7 @@ export function AttentionCard({
                     {`${dueLabel(r.dueDate)} · ${formatDate(r.dueDate)}`}
                   </Text>
                 </View>
-                <Touchable
-                  onPress={act.run}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${act.label}: ${r.title}`}
-                  hitSlop={6}
-                  style={[styles.action, { backgroundColor: colors.surfaceContainer }]}
-                >
-                  <ActIcon size={icon.sm} color={colors.onSurface} strokeWidth={2.4} />
-                  <Text variant="label">{act.label}</Text>
-                </Touchable>
+                <ActionPill icon={act.icon} label={act.label} onPress={act.run} accessibilityLabel={`${act.label}: ${r.title}`} />
               </Touchable>
             </View>
           )
@@ -117,13 +107,5 @@ const styles = StyleSheet.create({
     paddingEnd: space.md,
     paddingVertical: space.sm,
     minHeight: 60,
-  },
-  action: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    height: 36,
-    paddingHorizontal: space.md,
-    borderRadius: radius.full,
   },
 })

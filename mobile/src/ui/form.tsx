@@ -329,21 +329,22 @@ export function TileStrip<T extends string>({
   tiles: Tile<T>[]
   selected?: T | null
   onSelect: (value: T) => void
-  /** run to the screen edges (inside a padded form) */
-  bleed?: boolean
+  /** run to the screen edges: true inside a sheet, or the screen's own padding */
+  bleed?: boolean | number
 }) {
   const { colors } = useTheme()
   const readOnly = useReadOnly()
   // looking, not choosing: only what was chosen
   if (readOnly) tiles = tiles.filter((t) => t.value === selected)
   if (tiles.length === 0) return null
+  const inset = bleed === true ? space.xl : bleed || 0
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
-      style={bleed ? styles.bleed : undefined}
-      contentContainerStyle={[styles.strip, bleed && styles.stripBleed]}
+      style={inset ? { marginHorizontal: -inset } : undefined}
+      contentContainerStyle={[styles.strip, inset ? { paddingHorizontal: inset } : null]}
     >
       {tiles.map((t) => {
         const on = t.value === selected
@@ -410,9 +411,7 @@ const styles = StyleSheet.create({
   cellValue: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   cellInput: { flex: 1, minHeight: 40, paddingVertical: 0, paddingHorizontal: 0, textAlign: 'right' },
   block: { paddingHorizontal: space.lg, paddingBottom: space.md },
-  bleed: { marginHorizontal: -space.xl },
   strip: { gap: space.sm, paddingVertical: 2 },
-  stripBleed: { paddingHorizontal: space.xl },
   tile: {
     height: 40,
     paddingHorizontal: space.lg,

@@ -1,5 +1,6 @@
 /** The design system. Screens build only from these — never from raw
  *  react-native controls — so every element carries the same look. */
+export { ActionPill } from './ActionPill'
 export { ActionSheet, type SheetAction } from './ActionSheet'
 export { Appear } from './Appear'
 export { Button, type ButtonVariant } from './Button'
@@ -29,4 +30,5 @@ export { TextField, type TextFieldProps } from './TextField'
 export { NavigationBar, type NavItem } from './NavigationBar'
 export { PhotoViewer, ViewerAction } from './PhotoViewer'
 export { PhotoStrip } from './PhotoStrip'
+export { RecordRow } from './RecordRow'
 export { FieldGroup, GroupBlock, InputRow, NumberCell, PairRow, PressRow, SwitchRow, TileStrip, TitleInput, FormReadOnly, useReadOnly, type Tile } from './form'

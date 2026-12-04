@@ -1,21 +1,20 @@
 import { useRouter } from 'expo-router'
-import { Bell, BellOff, BellPlus, Car, Check, CheckCircle2, FileText, Shield, Wrench, type LucideIcon } from 'lucide-react-native'
+import { Bell, BellOff, BellPlus, Car, CheckCircle2, FileText, Shield, Wrench, type LucideIcon } from 'lucide-react-native'
 import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { carDisplayName } from '@shared/reminders'
 import type { Car as CarModel, CustomReminder, DerivedReminder } from '@shared/types'
-import { dueLabel, dueStatus, formatDate, todayISO } from '@shared/utils'
+import { dueLabel, formatDate } from '@shared/utils'
 import { useGarage } from '../../data/CarsProvider'
-import { saveRecord } from '../../data/mutations'
 import { useReminders } from '../../data/RemindersProvider'
 import { useNotifications } from '../../features/notifications/NotificationsProvider'
 import { ReminderSheet } from '../../features/reminders/ReminderSheet'
-import { useReminderOpener } from '../../features/reminders/useReminderOpener'
+import { useReminderOpener, type QuickAction } from '../../features/reminders/useReminderOpener'
 import { useTheme } from '../../theme/ThemeProvider'
-import { badge, icon, radius, space } from '../../theme/tokens'
+import { radius, space } from '../../theme/tokens'
 import {
+  ActionPill,
   AppBar,
-  Appear,
   Button,
   Card,
   CarThumb,
@@ -25,10 +24,7 @@ import {
   Screen,
   SectionHeader,
   Skeleton,
-  StatusChip,
   Text,
-  Touchable,
-  useSnackbar,
 } from '../../ui'
 
 const SOURCE: Record<DerivedReminder['source'], { label: string; icon: LucideIcon }> = {
@@ -48,35 +44,16 @@ const GROUPS: { title: string; test: (d: number) => boolean }[] = [
   { title: 'בהמשך', test: (d) => d > 30 },
 ]
 
-const setDone = (r: CustomReminder, done: boolean) =>
-  saveRecord('reminders', { ...r, done, doneAt: done ? todayISO() : undefined, updatedAt: Date.now() })
-
 export default function RemindersScreen() {
   const { cars, loading: carsLoading, activeCar } = useGarage()
   const { reminders, customs, loading } = useReminders()
   const router = useRouter()
-  const snack = useSnackbar()
   const { permission, canAsk, requestPermission } = useNotifications()
   const { colors } = useTheme()
   // null: closed · 'new' · a reminder to edit
   const [editing, setEditing] = useState<CustomReminder | 'new' | null>(null)
-  const customOf = (r: DerivedReminder) => customs.find((c) => c.id === r.customId && c.carId === r.carId)
-
   const opener = useReminderOpener(cars, customs, activeCar?.id)
 
-  const markDone = async (r: DerivedReminder) => {
-    const custom = customOf(r)
-    if (!custom) return
-    try {
-      await setDone(custom, true)
-      snack(`"${custom.title}" סומן כבוצע`, {
-        tone: 'success',
-        action: { label: 'ביטול', onPress: () => void setDone(custom, false) },
-      })
-    } catch {
-      snack('העדכון נכשל — בדקו את החיבור ונסו שוב', { tone: 'error' })
-    }
-  }
   const finished = useMemo(
     () =>
       customs
@@ -127,8 +104,8 @@ export default function RemindersScreen() {
           action={cars.length > 0 ? <Button label="תזכורת חדשה" icon={BellPlus} onPress={() => setEditing('new')} /> : undefined}
         />
       ) : (
-        groups.map((g, i) => (
-          <Appear key={g.title} index={i} style={styles.stack}>
+        groups.map((g) => (
+          <View key={g.title} style={styles.stack}>
             <SectionHeader title={`${g.title} · ${g.items.length}`} />
             <Card padded={false}>
               {g.items.map((r) => (
@@ -137,15 +114,15 @@ export default function RemindersScreen() {
                   reminder={r}
                   car={cars.find((c) => c.id === r.carId)}
                   onPress={() => opener.openReminder(r)}
-                  onDone={r.source === 'custom' ? () => void markDone(r) : () => opener.openReminder(r)}
+                  action={opener.quickAction(r)}
                 />
               ))}
             </Card>
-          </Appear>
+          </View>
         ))
       )}
       {finished.length > 0 && !(carsLoading || loading) && (
-        <Appear index={groups.length} style={styles.stack}>
+        <View style={styles.stack}>
           <SectionHeader title="בוצעו לאחרונה" />
           <Card padded={false}>
             {finished.map((c) => (
@@ -159,7 +136,7 @@ export default function RemindersScreen() {
               />
             ))}
           </Card>
-        </Appear>
+        </View>
       )}
       {opener.sheet}
       {editing && (
@@ -174,19 +151,18 @@ export default function RemindersScreen() {
   )
 }
 
-/** A reminder is a regular list row: its status chip and a ✓ at the end. */
+/** A reminder is a regular list row, with its one action at the end. */
 function ReminderRow({
   reminder: r,
   car,
   onPress,
-  onDone,
+  action,
 }: {
   reminder: DerivedReminder
   car?: CarModel
   onPress: () => void
-  onDone?: () => void
+  action: QuickAction
 }) {
-  const { colors } = useTheme()
   const { icon: Icon, label } = SOURCE[r.source]
   return (
     <ListItem
@@ -194,24 +170,9 @@ function ReminderRow({
       overline={r.carName}
       title={r.title}
       titleLines={2}
-      subtitle={`${formatDate(r.dueDate)}${r.time ? ` · ${r.time}` : ''} · ${label}`}
+      subtitle={`${dueLabel(r.dueDate)} · ${formatDate(r.dueDate)}${r.time ? ` ${r.time}` : ''} · ${label}`}
       onPress={onPress}
-      trailing={
-        <View style={styles.trailing}>
-          <StatusChip tone={dueStatus(r.dueDate)} label={dueLabel(r.dueDate)} />
-          {onDone && (
-            <Touchable
-              borderless
-              onPress={onDone}
-              accessibilityRole="button"
-              accessibilityLabel={`סימון "${r.title}" כבוצע`}
-              style={[styles.done, { borderColor: colors.outline }]}
-            >
-              <Check size={icon.sm} color={colors.success} strokeWidth={2.6} />
-            </Touchable>
-          )}
-        </View>
-      }
+      trailing={<ActionPill icon={action.icon} label={action.label} onPress={action.run} accessibilityLabel={`${action.label}: ${r.title}`} />}
     />
   )
 }
@@ -223,22 +184,9 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  trailing: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
   offRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-  },
-  done: {
-    width: badge.sm,
-    height: badge.sm,
-    borderRadius: radius.full,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 })

@@ -3,8 +3,8 @@ import { useMemo, useState } from 'react'
 import type { CarDocument, DocumentCategory } from '@shared/types'
 import { useLiveSub } from '../../data/live'
 import { deleteRecord } from '../../data/mutations'
-import { radius } from '../../theme/tokens'
-import { ConfirmDialog, EmptyState, FilterChips, PhotoViewer, Skeleton, useSnackbar, ViewerAction } from '../../ui'
+import { radius, space } from '../../theme/tokens'
+import { ConfirmDialog, EmptyState, PhotoViewer, Skeleton, TileStrip, useSnackbar, ViewerAction } from '../../ui'
 import { DocumentGrid } from '../cars/DocumentGrid'
 import { CATEGORIES, DocumentSheet } from './DocumentSheet'
 
@@ -43,7 +43,7 @@ export function useCarDocuments(id: string | undefined) {
 
   const content = (
     <>
-      <FilterChips<Filter> value={filter} onChange={setFilter} options={FILTERS.map((f) => ({ value: f, label: f }))} />
+      <TileStrip<Filter> tiles={FILTERS.map((f) => ({ value: f, label: f }))} selected={filter} onSelect={setFilter} bleed={space.lg} />
       {loading ? (
         <Skeleton height={180} radius={radius.card} />
       ) : shown.length === 0 ? (
@@ -77,7 +77,9 @@ export function useCarDocuments(id: string | undefined) {
           )}
         />
       )}
-      {editing && id && <DocumentSheet carId={id} doc={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {editing && id && (
+        <DocumentSheet key={editing === 'new' ? 'new' : editing.id} carId={id} doc={editing === 'new' ? undefined : editing} startEditing onClose={() => setEditing(null)} />
+      )}
       <ConfirmDialog
         visible={deleting !== null}
         title="למחוק את המסמך?"

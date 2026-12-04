@@ -2,52 +2,48 @@ import { useRouter } from 'expo-router'
 import { Plus, Wrench } from 'lucide-react-native'
 import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { Image } from 'expo-image'
 import { carDisplayName } from '@shared/reminders'
 import type { ServiceRecord } from '@shared/types'
-import { dueLabel, dueStatus, formatDate, formatMoney, formatNumber } from '@shared/utils'
+import { agoLabel, dueLabel, dueStatus, formatDate, formatMoney, formatNumber } from '@shared/utils'
 import { useLiveSub } from '../../../data/live'
 import { useCarParam } from '../../../features/cars/useCarParam'
 import { useRecordActions } from '../../../features/forms/useRecordActions'
 import { radius, space } from '../../../theme/tokens'
-import {
-  AppBar,
-  Appear,
-  Button,
-  Card,
-  EmptyState,
-  FAB,
-  NoteLine,
-  PhotoViewer,
-  Screen,
-  Skeleton,
-  StatusChip,
-  Text,
-  Touchable,
-} from '../../../ui'
+import { AppBar, Button, EmptyState, FAB, FieldGroup, PhotoViewer, RecordRow, Screen, Skeleton, StatusChip, Text } from '../../../ui'
 
+/** A car's services, a year at a time, newest first. */
 export default function ServicesScreen() {
   const { id, car } = useCarParam()
   const { items, loading } = useLiveSub<ServiceRecord>(id, 'services')
-  const sorted = useMemo(() => [...items].sort((a, b) => b.date.localeCompare(a.date)), [items])
-  const total = sorted.reduce((s, r) => s + (r.cost ?? 0), 0)
-  const [viewing, setViewing] = useState<{
-    photos: string[]
-    index: number
-    title: string
-  } | null>(null)
+  const [viewing, setViewing] = useState<{ photos: string[]; index: number; title: string } | null>(null)
   const router = useRouter()
   const actions = useRecordActions()
   const add = () => router.push(`/car/${id}/service-edit`)
 
+  const { years, total } = useMemo(() => {
+    const sorted = [...items].sort((a, b) => b.date.localeCompare(a.date))
+    const out: { year: string; sum: number; items: ServiceRecord[] }[] = []
+    let all = 0
+    for (const s of sorted) {
+      const year = s.date.slice(0, 4)
+      let group = out[out.length - 1]
+      if (group?.year !== year) out.push((group = { year, sum: 0, items: [] }))
+      group.items.push(s)
+      group.sum += s.cost ?? 0
+      all += s.cost ?? 0
+    }
+    return { years: out, total: all }
+  }, [items])
+  const last = years[0]?.items[0]
+
   return (
     <Screen
       header={<AppBar title="טיפולים ותיקונים" subtitle={car ? carDisplayName(car) : undefined} back />}
-      fab={sorted.length > 0 ? <FAB icon={Plus} label="טיפול חדש" onPress={add} /> : undefined}
+      fab={items.length > 0 ? <FAB icon={Plus} label="טיפול חדש" onPress={add} /> : undefined}
     >
-      {loading ? (
-        [0, 1, 2].map((i) => <Skeleton key={i} height={96} radius={radius.card} />)
-      ) : sorted.length === 0 ? (
+      {loading && items.length === 0 ? (
+        [0, 1, 2].map((i) => <Skeleton key={i} height={88} radius={radius.card} />)
+      ) : items.length === 0 ? (
         <EmptyState
           icon={Wrench}
           title="אין טיפולים מתועדים"
@@ -56,69 +52,33 @@ export default function ServicesScreen() {
         />
       ) : (
         <>
-          {total > 0 && (
-            <Card style={styles.total}>
-              <Text variant="label" tone="muted">
-                סה״כ הוצאות מתועדות
-              </Text>
-              <Text variant="headline">{formatMoney(total)}</Text>
-            </Card>
-          )}
-          {sorted.map((s, i) => (
-            <Appear key={s.id} index={i}>
-              <Card
-                style={styles.card}
-                onPress={() =>
-                  router.push({
-                    pathname: '/car/[id]/service-edit',
-                    params: { id: s.carId, rid: s.id },
-                  })
-                }
-                onLongPress={() => actions.openService(s)}
-                accessibilityLabel={`עריכת ${s.title || 'טיפול'}`}
-              >
-                <View style={styles.row}>
-                  <View style={styles.flex}>
-                    <Text variant="bodyStrong">{s.title || `טיפול · ${s.photos.length} תמונות`}</Text>
-                    <Text variant="caption" tone="muted">
-                      {[formatDate(s.date), s.garage].filter(Boolean).join(' · ')}
-                    </Text>
-                  </View>
-                  {s.cost != null && <Text variant="bodyStrong">{formatMoney(s.cost)}</Text>}
-                </View>
-                <View style={styles.chips}>
-                  {s.odometer != null && <StatusChip tone="neutral" label={`${formatNumber(s.odometer)} ק״מ`} />}
-                  {s.nextDueDate && (
-                    <StatusChip
-                      tone={dueStatus(s.nextDueDate)}
-                      label={`טיפול הבא: ${formatDate(s.nextDueDate)} · ${dueLabel(s.nextDueDate)}`}
-                    />
-                  )}
-                </View>
-                {s.photos.length > 0 && (
-                  <View style={styles.photos}>
-                    {s.photos.map((p, i) => (
-                      <Touchable
-                        feedback="scale"
-                        key={i}
-                        onPress={() =>
-                          setViewing({
-                            photos: s.photos,
-                            index: i,
-                            title: s.title,
-                          })
-                        }
-                        accessibilityLabel={`תמונה ${i + 1}`}
-                        style={styles.photo}
-                      >
-                        <Image source={s.thumbs?.[i] ?? p} style={styles.photoImage} contentFit="cover" />
-                      </Touchable>
-                    ))}
-                  </View>
-                )}
-                <NoteLine text={s.notes} lines={6} />
-              </Card>
-            </Appear>
+          <View style={styles.summary}>
+            <Text variant="headline">{formatMoney(total)}</Text>
+            <Text variant="caption" tone="muted">
+              {`${items.length} טיפולים${last ? ` · האחרון ${agoLabel(last.date)}` : ''}`}
+            </Text>
+          </View>
+          {years.map((y) => (
+            <FieldGroup key={y.year} title={y.sum > 0 ? `${y.year} · ${formatMoney(y.sum)}` : y.year}>
+              {y.items.map((s) => (
+                <RecordRow
+                  key={s.id}
+                  title={s.title || `טיפול · ${s.photos.length} תמונות`}
+                  meta={[formatDate(s.date), s.garage, s.odometer != null ? `${formatNumber(s.odometer)} ק״מ` : null].filter(Boolean).join(' · ')}
+                  amount={s.cost != null ? formatMoney(s.cost) : undefined}
+                  chips={
+                    s.nextDueDate ? (
+                      <StatusChip tone={dueStatus(s.nextDueDate)} label={`הבא: ${formatDate(s.nextDueDate)} · ${dueLabel(s.nextDueDate)}`} />
+                    ) : undefined
+                  }
+                  thumbs={s.photos.map((p, i) => s.thumbs?.[i] ?? p)}
+                  onThumb={(index) => setViewing({ photos: s.photos, index, title: s.title })}
+                  note={s.notes}
+                  onPress={() => router.push({ pathname: '/car/[id]/service-edit', params: { id: s.carId, rid: s.id } })}
+                  onLongPress={() => actions.openService(s)}
+                />
+              ))}
+            </FieldGroup>
           ))}
         </>
       )}
@@ -129,12 +89,5 @@ export default function ServicesScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
-  total: { gap: 2 },
-  card: { gap: space.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  photo: { width: 64, height: 64, borderRadius: radius.md, overflow: 'hidden' },
-  photoImage: { width: '100%', height: '100%' },
+  summary: { gap: 2, paddingHorizontal: space.xs },
 })

@@ -1,52 +1,83 @@
-import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import { Phone, Plus, Shield } from 'lucide-react-native'
 import { useMemo, useState } from 'react'
-import { Linking, StyleSheet, View } from 'react-native'
+import { Linking } from 'react-native'
 import { carDisplayName } from '@shared/reminders'
 import type { InsuranceRecord } from '@shared/types'
-import { dueLabel, dueStatus, formatDate, formatMoney } from '@shared/utils'
+import { dueLabel, dueStatus, formatDate, formatMoney, todayISO } from '@shared/utils'
 import { useLiveSub } from '../../../data/live'
 import { useCarParam } from '../../../features/cars/useCarParam'
 import { useRecordActions } from '../../../features/forms/useRecordActions'
-import { radius, space } from '../../../theme/tokens'
-import {
-  AppBar,
-  Appear,
-  Button,
-  Card,
-  EmptyState,
-  FAB,
-  NoteLine,
-  PhotoViewer,
-  Screen,
-  Skeleton,
-  StatusChip,
-  Text,
-  Touchable,
-} from '../../../ui'
+import { radius } from '../../../theme/tokens'
+import { AppBar, Button, EmptyState, FAB, FieldGroup, PhotoViewer, RecordRow, Screen, Skeleton, StatusChip } from '../../../ui'
 
+/** A car's policies: the ones in force first, then the ones that ended. */
 export default function InsuranceScreen() {
   const { id, car } = useCarParam()
   const { items, loading } = useLiveSub<InsuranceRecord>(id, 'insurances')
-  const sorted = useMemo(() => [...items].sort((a, b) => (b.endDate ?? '').localeCompare(a.endDate ?? '')), [items])
-  const [viewing, setViewing] = useState<{
-    photos: string[]
-    index: number
-    title: string
-  } | null>(null)
+  const [viewing, setViewing] = useState<{ photos: string[]; index: number; title: string } | null>(null)
   const router = useRouter()
   const actions = useRecordActions()
   const add = () => router.push(`/car/${id}/insurance-edit`)
 
+  const { active, past } = useMemo(() => {
+    const today = todayISO()
+    const sorted = [...items].sort((a, b) => (b.endDate ?? '').localeCompare(a.endDate ?? ''))
+    return {
+      active: sorted.filter((p) => !p.endDate || p.endDate >= today).reverse(), // soonest to end first
+      past: sorted.filter((p) => p.endDate && p.endDate < today),
+    }
+  }, [items])
+
+  const row = (p: InsuranceRecord) => {
+    const title = [`ביטוח ${p.kind}`, p.company].filter(Boolean).join(' · ')
+    const inForce = !p.endDate || p.endDate >= todayISO()
+    return (
+      <RecordRow
+        key={p.id}
+        title={title}
+        meta={[p.startDate && p.endDate ? `${formatDate(p.startDate)} – ${formatDate(p.endDate)}` : p.endDate && `עד ${formatDate(p.endDate)}`, p.policyNumber && `פוליסה ${p.policyNumber}`]
+          .filter(Boolean)
+          .join(' · ')}
+        amount={p.cost != null ? formatMoney(p.cost) : undefined}
+        chips={
+          inForce || p.agentName || p.blocks?.length ? (
+            <>
+              {inForce && p.endDate ? <StatusChip tone={dueStatus(p.endDate)} label={dueLabel(p.endDate)} /> : null}
+              {p.agentName ? <StatusChip tone="neutral" label={`סוכן: ${p.agentName}`} /> : null}
+              {p.blocks?.map((b) => (
+                <StatusChip key={b.id} tone="neutral" label={`${b.title}: ${b.type === 'date' ? formatDate(b.value) : b.value || '—'}`} />
+              ))}
+            </>
+          ) : undefined
+        }
+        thumbs={p.photos.map((ph, i) => p.thumbs?.[i] ?? ph)}
+        onThumb={(index) => setViewing({ photos: p.photos, index, title })}
+        note={p.notes}
+        footer={
+          inForce && p.agentPhone ? (
+            <Button
+              label={`חיוג לסוכן${p.agentName ? ` · ${p.agentName}` : ''}`}
+              icon={Phone}
+              variant="tonal"
+              onPress={() => void Linking.openURL(`tel:${p.agentPhone}`)}
+            />
+          ) : undefined
+        }
+        onPress={() => router.push({ pathname: '/car/[id]/insurance-edit', params: { id: p.carId, rid: p.id } })}
+        onLongPress={() => actions.openPolicy(p)}
+      />
+    )
+  }
+
   return (
     <Screen
       header={<AppBar title="ביטוחים" subtitle={car ? carDisplayName(car) : undefined} back />}
-      fab={sorted.length > 0 ? <FAB icon={Plus} label="פוליסה חדשה" onPress={add} /> : undefined}
+      fab={items.length > 0 ? <FAB icon={Plus} label="פוליסה חדשה" onPress={add} /> : undefined}
     >
-      {loading ? (
+      {loading && items.length === 0 ? (
         [0, 1].map((i) => <Skeleton key={i} height={110} radius={radius.card} />)
-      ) : sorted.length === 0 ? (
+      ) : items.length === 0 ? (
         <EmptyState
           icon={Shield}
           title="אין פוליסות ביטוח"
@@ -54,84 +85,13 @@ export default function InsuranceScreen() {
           action={<Button label="הוספת פוליסה" icon={Plus} onPress={add} />}
         />
       ) : (
-        sorted.map((p, i) => {
-          const title = [p.kind, p.company].filter(Boolean).join(' · ')
-          return (
-            <Appear key={p.id} index={i}>
-              <Card
-                style={styles.card}
-                onPress={() =>
-                  router.push({
-                    pathname: '/car/[id]/insurance-edit',
-                    params: { id: p.carId, rid: p.id },
-                  })
-                }
-                onLongPress={() => actions.openPolicy(p)}
-                accessibilityLabel={`עריכת ${title}`}
-              >
-                <View style={styles.row}>
-                  <View style={styles.flex}>
-                    <Text variant="bodyStrong">{title}</Text>
-                    <Text variant="caption" tone="muted">
-                      {[p.policyNumber && `פוליסה ${p.policyNumber}`, p.endDate && `עד ${formatDate(p.endDate)}`]
-                        .filter(Boolean)
-                        .join(' · ') || `${p.photos.length} צילומים`}
-                    </Text>
-                  </View>
-                  {p.cost != null && <Text variant="bodyStrong">{formatMoney(p.cost)}</Text>}
-                </View>
-                <View style={styles.chips}>
-                  {p.endDate ? <StatusChip tone={dueStatus(p.endDate)} label={dueLabel(p.endDate)} /> : null}
-                  {p.agentName ? <StatusChip tone="neutral" label={`סוכן: ${p.agentName}`} /> : null}
-                  {p.blocks?.map((b) => (
-                    <StatusChip
-                      key={b.id}
-                      tone="neutral"
-                      label={`${b.title}: ${b.type === 'date' ? formatDate(b.value) : b.value || '—'}`}
-                    />
-                  ))}
-                </View>
-                {p.photos.length > 0 && (
-                  <View style={styles.photos}>
-                    {p.photos.map((ph, i) => (
-                      <Touchable
-                        feedback="scale"
-                        key={i}
-                        onPress={() => setViewing({ photos: p.photos, index: i, title })}
-                        accessibilityLabel={`צילום ${i + 1}`}
-                        style={styles.photo}
-                      >
-                        <Image source={p.thumbs?.[i] ?? ph} style={styles.photoImage} contentFit="cover" />
-                      </Touchable>
-                    ))}
-                  </View>
-                )}
-                <NoteLine text={p.notes} lines={6} />
-                {p.agentPhone ? (
-                  <Button
-                    label={`חיוג לסוכן${p.agentName ? ` · ${p.agentName}` : ''}`}
-                    icon={Phone}
-                    variant="tonal"
-                    onPress={() => void Linking.openURL(`tel:${p.agentPhone}`)}
-                  />
-                ) : null}
-              </Card>
-            </Appear>
-          )
-        })
+        <>
+          {active.length > 0 ? <FieldGroup title="בתוקף">{active.map(row)}</FieldGroup> : null}
+          {past.length > 0 ? <FieldGroup title="קודמות">{past.map(row)}</FieldGroup> : null}
+        </>
       )}
       {actions.element}
       {viewing && <PhotoViewer {...viewing} onClose={() => setViewing(null)} />}
     </Screen>
   )
 }
-
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
-  card: { gap: space.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  photo: { width: 64, height: 64, borderRadius: radius.md, overflow: 'hidden' },
-  photoImage: { width: '100%', height: '100%' },
-})

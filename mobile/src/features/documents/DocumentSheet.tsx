@@ -19,16 +19,19 @@ export function DocumentSheet({
   carId,
   doc,
   onClose,
+  startEditing = false,
 }: {
   carId: string
   /** undefined: a new document */
   doc?: CarDocument
   onClose: () => void
+  /** reached from a pencil already: open straight into editing */
+  startEditing?: boolean
 }) {
   const { colors } = useTheme()
   const snack = useSnackbar()
   const sheet = useLocalSheet(onClose)
-  const mode = useEditMode(!doc)
+  const mode = useEditMode(!doc || startEditing)
   const [start] = useState<CarDocument>(
     () => doc ?? { id: newId(), carId, title: '', category: 'רישיון רכב', imageUrl: '', createdAt: 0, updatedAt: 0 },
   )
