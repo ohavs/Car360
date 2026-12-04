@@ -3,32 +3,30 @@ import { useRouter } from 'expo-router'
 import {
   BarChart3,
   BellPlus,
-  CarFront as CarAdd,
-  FilePlus2,
-  Fuel,
-  Gauge,
-  FileSearch,
   CarFront,
   CheckCircle2,
   Clock,
+  FilePlus2,
+  FileSearch,
   FileText,
+  Fuel,
+  Gauge,
   LifeBuoy,
+  Plus,
+  Search,
   Shield,
   Sparkles,
   WifiOff,
   Wrench,
   X,
-  Plus,
-  Search,
   type LucideIcon,
 } from 'lucide-react-native'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { carDisplayName } from '@shared/reminders'
-import type { CarDocument, ExpenseRecord, InsuranceRecord, ServiceRecord } from '@shared/types'
-import { daysUntil, dueLabel, dueStatus, formatDate, formatMoney } from '@shared/utils'
+import type { ExpenseRecord } from '@shared/types'
+import { agoLabel, dueLabel, dueStatus, formatNumber } from '@shared/utils'
 import { useGarage } from '../../data/CarsProvider'
-import { useLiveSub } from '../../data/live'
 import { useReminders } from '../../data/RemindersProvider'
 import { useAuth } from '../../features/auth/AuthProvider'
 import { CarPager } from '../../features/cars/CarPager'
@@ -38,124 +36,54 @@ import { ReminderSheet } from '../../features/reminders/ReminderSheet'
 import { useReminderOpener } from '../../features/reminders/useReminderOpener'
 import { useRecordActions } from '../../features/forms/useRecordActions'
 import { AttentionCard } from '../../features/home/AttentionCard'
+import { useActivity, useCarRecords } from '../../features/home/activity'
 import { ExpensesSheet } from '../../features/home/ExpensesSheet'
+import { useTileFacts } from '../../features/home/facts'
 import { ExpenseSheet, OdometerSheet } from '../../features/expenses/ExpenseSheet'
 import { currentOdometer, readings, type Reading } from '@shared/odometer'
 import { useUpdates } from '../../features/updates/UpdateProvider'
 import { WhatsNewSheet } from '../../features/updates/WhatsNewSheet'
 import { useTheme } from '../../theme/ThemeProvider'
-import { radius, space } from '../../theme/tokens'
+import { icon, radius, space } from '../../theme/tokens'
 import {
   AppBar,
-  Appear,
   Button,
   Card,
   EmptyState,
   FAB,
   IconButton,
   ListItem,
+  NavTile,
   Plate,
   Screen,
   SectionHeader,
   Sheet,
-  Shortcut,
-  ShortcutRow,
   Skeleton,
   StatusDot,
   Text,
+  TileGrid,
   Touchable,
 } from '../../ui'
+
+const RECENT = 5
 
 export default function HomeScreen() {
   const { user } = useAuth()
   const { cars, loading, error, activeCar, setActiveCarId } = useGarage()
   const { reminders, customs } = useReminders()
   const { hasUpdate, justUpdatedTo, whatsNew, dismissJustUpdated } = useUpdates()
-  const services = useLiveSub<ServiceRecord>(activeCar?.id, 'services')
   const router = useRouter()
   const { colors } = useTheme()
   const [sheet, setSheet] = useState<'quick' | 'document' | 'reminder' | 'expenses' | 'expense' | 'odometer' | null>(null)
+  const [editingExpense, setEditingExpense] = useState<ExpenseRecord | null>(null)
   const opener = useReminderOpener(cars, customs, activeCar?.id)
   const { openService, openPolicy, element: recordActionsSheet } = useRecordActions()
 
   const carReminders = useMemo(() => reminders.filter((r) => r.carId === activeCar?.id), [reminders, activeCar?.id])
-  const documents = useLiveSub<CarDocument>(activeCar?.id, 'documents')
-  const insurances = useLiveSub<InsuranceRecord>(activeCar?.id, 'insurances')
-  const expenses = useLiveSub<ExpenseRecord>(activeCar?.id, 'expenses')
-  // the newest things that happened to this car, whatever they were
-  const latest = useMemo(() => {
-    if (!activeCar) return []
-    const id = activeCar.id
-    const items: {
-      key: string
-      at: string
-      icon: LucideIcon
-      title: string
-      subtitle: string
-      note?: string
-      trailing?: ReactNode
-      onPress: () => void
-      onLongPress?: () => void
-    }[] = [
-      ...services.items.map((s) => ({
-        key: `s:${s.id}`,
-        at: s.date,
-        icon: Wrench,
-        title: s.title || 'טיפול',
-        subtitle: [formatDate(s.date), s.garage, s.odometer != null ? `${s.odometer.toLocaleString('he-IL')} ק״מ` : null]
-          .filter(Boolean)
-          .join(' · '),
-        note: s.notes,
-        trailing: s.cost != null ? <Text variant="label">{formatMoney(s.cost)}</Text> : undefined,
-        onPress: () => router.push({ pathname: '/car/[id]/service-edit', params: { id, rid: s.id } }),
-        onLongPress: () => openService(s),
-      })),
-      ...documents.items.map((d) => {
-        const at = new Date(d.createdAt).toISOString().slice(0, 10)
-        return {
-          key: `d:${d.id}`,
-          at,
-          icon: FileText,
-          title: d.title,
-          subtitle: `${d.category} · נוסף ${formatDate(at)}`,
-          onPress: () => router.push(`/car/${id}/documents`),
-        }
-      }),
-      ...insurances.items
-        .filter((p) => p.startDate)
-        .map((p) => ({
-          key: `i:${p.id}`,
-          at: p.startDate!,
-          icon: Shield,
-          title: `ביטוח ${p.kind}${p.company ? ` · ${p.company}` : ''}`,
-          subtitle: [`מ-${formatDate(p.startDate)} עד ${formatDate(p.endDate)}`, p.policyNumber && `פוליסה ${p.policyNumber}`]
-            .filter(Boolean)
-            .join(' · '),
-          note: p.notes,
-          trailing: p.cost != null ? <Text variant="label">{formatMoney(p.cost)}</Text> : undefined,
-          onPress: () => router.push({ pathname: '/car/[id]/insurance-edit', params: { id, rid: p.id } }),
-          onLongPress: () => openPolicy(p),
-        })),
-    ]
-    const electric = /חשמל/.test(activeCar.fuelType ?? '')
-    for (const e of expenses.items)
-      items.push({
-        key: `e:${e.id}`,
-        at: e.date,
-        icon: Fuel,
-        title: e.note || (e.category === 'דלק' && electric ? 'טעינה' : e.category),
-        subtitle: [
-          formatDate(e.date),
-          e.note ? (e.category === 'דלק' && electric ? 'טעינה' : e.category) : null,
-          e.odometer ? `${e.odometer.toLocaleString('he-IL')} ק״מ` : null,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        trailing: <Text variant="label">{formatMoney(e.amount)}</Text>,
-        onPress: () => setSheet('expenses'),
-      })
-    return items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 4)
-  }, [activeCar, services.items, documents.items, insurances.items, expenses.items, router, openService, openPolicy])
+  const records = useCarRecords(activeCar?.id)
+  const { services, insurances, expenses } = records
+  const activity = useActivity(activeCar, records, { expense: setEditingExpense, serviceActions: openService, policyActions: openPolicy })
+  const facts = useTileFacts(records)
   const firstName = user?.displayName.split(' ')[0] ?? ''
 
   return (
@@ -216,41 +144,68 @@ export default function HomeScreen() {
         />
       ) : (
         <>
-          <CarPager cars={cars} activeId={activeCar.id} onChange={setActiveCarId} onPressCar={(id) => router.push(`/car/${id}`)} />
-          <View style={styles.plateRow}>
-            <Plate plate={activeCar.plate} />
-            <TestLine testExpiry={activeCar.testExpiry} onPress={() => opener.openTest(activeCar.id)} />
-            <OdometerLine
-              reading={currentOdometer(readings(activeCar, services.items, expenses.items))}
-              onPress={() => setSheet('odometer')}
-            />
+          <View>
+            <CarPager cars={cars} activeId={activeCar.id} onChange={setActiveCarId} onPressCar={(id) => router.push(`/car/${id}`)} />
+            {/* the plate, and next to it the two things read most: the test and the km */}
+            <View style={styles.plateRow}>
+              <Plate plate={activeCar.plate} />
+              <View style={styles.lines}>
+                <TestLine testExpiry={activeCar.testExpiry} onPress={() => opener.openTest(activeCar.id)} />
+                <OdometerLine
+                  reading={currentOdometer(readings(activeCar, services.items, expenses.items))}
+                  onPress={() => setSheet('odometer')}
+                />
+              </View>
+            </View>
           </View>
 
-          <ShortcutRow>
-            <Shortcut icon={Wrench} label="טיפולים" onPress={() => router.push(`/car/${activeCar.id}/services`)} />
-            <Shortcut icon={Shield} label="ביטוח" onPress={() => router.push(`/car/${activeCar.id}/insurance`)} />
-            <Shortcut icon={FileText} label="מסמכים" onPress={() => router.push(`/car/${activeCar.id}/documents`)} />
-            <Shortcut icon={BarChart3} label="הוצאות" onPress={() => setSheet('expenses')} />
-            <Shortcut icon={LifeBuoy} label="תא כפפות" onPress={() => router.push(`/car/${activeCar.id}/glovebox`)} />
-            <Shortcut
+          <AttentionCard reminders={carReminders} onOpen={opener.openReminder} action={opener.quickAction} />
+
+          <TileGrid>
+            <NavTile icon={Wrench} label="טיפולים" detail={facts.services} onPress={() => router.push(`/car/${activeCar.id}/services`)} />
+            <NavTile
+              icon={Shield}
+              label="ביטוח"
+              detail={facts.insurance.text}
+              tone={facts.insurance.tone}
+              onPress={() => router.push(`/car/${activeCar.id}/insurance`)}
+            />
+            <NavTile icon={FileText} label="מסמכים" detail={facts.documents} onPress={() => router.push(`/car/${activeCar.id}/documents`)} />
+            <NavTile icon={BarChart3} label="הוצאות" detail={facts.expenses} onPress={() => setSheet('expenses')} />
+            <NavTile icon={LifeBuoy} label="תא כפפות" detail="ביטוח, רישיון וחירום" onPress={() => router.push(`/car/${activeCar.id}/glovebox`)} />
+            <NavTile
               icon={FileSearch}
               label="דוח רכב"
+              detail="ממשרד התחבורה"
               onPress={() => router.push({ pathname: '/report', params: { plate: activeCar.plate } })}
             />
-          </ShortcutRow>
+          </TileGrid>
 
-          <SectionHeader title="לאחרונה" />
+          <SectionHeader
+            title="לאחרונה"
+            action={
+              activity.items.length > RECENT ? (
+                <Touchable borderless onPress={() => router.push(`/car/${activeCar.id}/activity`)} accessibilityRole="button" style={styles.all}>
+                  <Text variant="label" tone="brand">
+                    הכול
+                  </Text>
+                </Touchable>
+              ) : undefined
+            }
+          />
           <Card padded={false}>
-            {services.loading ? (
+            {activity.loading && activity.items.length === 0 ? (
               <View style={styles.pad}>
                 <Skeleton height={44} />
               </View>
-            ) : latest.length === 0 ? (
+            ) : activity.items.length === 0 ? (
               <ListItem icon={Clock} title="עוד אין כאן כלום" subtitle="טיפולים, מסמכים ופוליסות שתוסיפו יופיעו כאן" />
             ) : (
-              latest.map((a) => (
-                <Appear key={a.key}>
+              activity.items
+                .slice(0, RECENT)
+                .map((a) => (
                   <ListItem
+                    key={a.key}
                     icon={a.icon}
                     title={a.title}
                     subtitle={a.subtitle}
@@ -259,34 +214,29 @@ export default function HomeScreen() {
                     onPress={a.onPress}
                     onLongPress={a.onLongPress}
                   />
-                </Appear>
-              ))
+                ))
             )}
           </Card>
-
-          <AttentionCard reminders={carReminders} onOpen={opener.openReminder} />
         </>
       )}
 
       {activeCar && (
         <Sheet visible={sheet === 'quick'} onClose={() => setSheet(null)} title={`הוספה ל${carDisplayName(activeCar)}`}>
-          <View>
-            <ListItem icon={Wrench} title="טיפול או תיקון" onPress={() => go(`/car/${activeCar.id}/service-edit`)} />
-            <ListItem icon={Shield} title="פוליסת ביטוח" onPress={() => go(`/car/${activeCar.id}/insurance-edit`)} />
-            <ListItem icon={FilePlus2} title="מסמך או תמונה" subtitle="צילום או מהגלריה" onPress={() => setSheet('document')} />
-            <ListItem
-              icon={Fuel}
-              title="הוצאה"
-              subtitle={/חשמל/.test(activeCar.fuelType ?? '') ? 'טעינה, חניה, כביש אגרה, דוח…' : 'דלק, חניה, כביש אגרה, דוח…'}
-              onPress={() => setSheet('expense')}
-            />
-            <ListItem icon={Gauge} title="עדכון קילומטראז׳" onPress={() => setSheet('odometer')} />
-            <ListItem icon={BellPlus} title="תזכורת" onPress={() => setSheet('reminder')} />
-            <ListItem icon={CarAdd} title="רכב נוסף" onPress={() => go('/car/new')} />
-          </View>
+          <TileGrid>
+            <NavTile icon={Wrench} label="טיפול" detail="או תיקון" onPress={() => go(`/car/${activeCar.id}/service-edit`)} />
+            <NavTile icon={Shield} label="ביטוח" detail="פוליסה" onPress={() => go(`/car/${activeCar.id}/insurance-edit`)} />
+            <NavTile icon={FilePlus2} label="מסמך" detail="סריקה או תמונה" onPress={() => setSheet('document')} />
+            <NavTile icon={Fuel} label="הוצאה" detail={/חשמל/.test(activeCar.fuelType ?? '') ? 'טעינה, חניה…' : 'דלק, חניה…'} onPress={() => setSheet('expense')} />
+            <NavTile icon={Gauge} label="קילומטראז׳" detail="קריאה חדשה" onPress={() => setSheet('odometer')} />
+            <NavTile icon={BellPlus} label="תזכורת" detail="משלכם" onPress={() => setSheet('reminder')} />
+          </TileGrid>
+          <ListItem icon={CarFront} title="רכב נוסף" onPress={() => go('/car/new')} />
         </Sheet>
       )}
       {sheet === 'expense' && activeCar && <ExpenseSheet car={activeCar} onClose={() => setSheet(null)} />}
+      {editingExpense && activeCar && (
+        <ExpenseSheet key={editingExpense.id} car={activeCar} expense={editingExpense} onClose={() => setEditingExpense(null)} />
+      )}
       {sheet === 'odometer' && activeCar && <OdometerSheet car={activeCar} onClose={() => setSheet(null)} />}
       {sheet === 'expenses' && activeCar && (
         <ExpensesSheet car={activeCar} services={services} insurances={insurances} expenses={expenses} onClose={() => setSheet(null)} />
@@ -306,31 +256,28 @@ export default function HomeScreen() {
   }
 }
 
-/** The test, as one quiet line centred under the plate: a status dot and
- *  the date in words. Tapping it opens the test sheet. */
+/** The test as a quiet line: a status dot and how long is left. Opens the test sheet. */
 function TestLine({ testExpiry, onPress }: { testExpiry?: string; onPress: () => void }) {
   const tone = dueStatus(testExpiry)
-  const text = testExpiry
-    ? `${daysUntil(testExpiry) < 0 ? 'הטסט פג' : 'טסט בתוקף עד'} ${formatDate(testExpiry)} · ${dueLabel(testExpiry)}`
-    : 'לא הוזן תאריך טסט — להוספה'
+  const text = testExpiry ? `טסט · ${dueLabel(testExpiry)}` : 'טסט — להוספה'
   return (
-    <Touchable feedback="scale" onPress={onPress} accessibilityRole="button" accessibilityLabel={text} style={styles.testLine}>
+    <Touchable feedback="scale" onPress={onPress} accessibilityRole="button" accessibilityLabel={text} style={styles.line}>
       <StatusDot tone={tone} />
-      <Text variant="label" tone={tone === 'danger' ? 'danger' : 'onSurfaceVariant'}>
+      <Text variant="label" tone={tone === 'danger' ? 'danger' : 'onSurfaceVariant'} numberOfLines={1}>
         {text}
       </Text>
     </Touchable>
   )
 }
 
-/** The odometer as a quiet line under the test: last reading and how long ago. */
+/** The last odometer reading and how long ago. Opens a new reading. */
 function OdometerLine({ reading, onPress }: { reading: Reading | null; onPress: () => void }) {
   const { colors } = useTheme()
-  const text = reading ? `${reading.km.toLocaleString('he-IL')} ק״מ · ${formatDate(reading.date)}` : 'עדכון קילומטראז׳ — לתזכורות לפי ק״מ'
+  const text = reading ? `${formatNumber(reading.km)} ק״מ · ${agoLabel(reading.date)}` : 'קילומטראז׳ — להוספה'
   return (
-    <Touchable feedback="scale" onPress={onPress} accessibilityRole="button" accessibilityLabel={text} style={styles.testLine}>
-      <Gauge size={16} color={colors.muted} strokeWidth={2} />
-      <Text variant="label" tone="onSurfaceVariant">
+    <Touchable feedback="scale" onPress={onPress} accessibilityRole="button" accessibilityLabel={text} style={styles.line}>
+      <Gauge size={icon.sm} color={colors.muted} strokeWidth={2} />
+      <Text variant="label" tone="onSurfaceVariant" numberOfLines={1}>
         {text}
       </Text>
     </Touchable>
@@ -340,16 +287,17 @@ function OdometerLine({ reading, onPress }: { reading: Reading | null; onPress: 
 function HomeSkeleton() {
   return (
     <View style={styles.skeleton}>
-      <Skeleton height={210} radius={radius.card} />
-      <Skeleton height={56} radius={radius.full} />
-      <View style={styles.stats}>
-        <View style={styles.flex}>
-          <Skeleton height={104} radius={radius.card} />
+      <Skeleton height={170} radius={radius.card} />
+      <Skeleton height={44} radius={radius.full} />
+      {[0, 1].map((r) => (
+        <View key={r} style={styles.stats}>
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={styles.flex}>
+              <Skeleton height={96} radius={radius.card} />
+            </View>
+          ))}
         </View>
-        <View style={styles.flex}>
-          <Skeleton height={104} radius={radius.card} />
-        </View>
-      </View>
+      ))}
     </View>
   )
 }
@@ -407,19 +355,28 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   plateRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: space.xs,
+    gap: space.md,
+    paddingTop: space.sm,
   },
-  testLine: {
+  all: {
+    minHeight: 32,
+    paddingHorizontal: space.sm,
+    justifyContent: 'center',
+  },
+  lines: {
+    flex: 1,
+  },
+  line: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    paddingHorizontal: space.md,
-    minHeight: 36,
+    minHeight: 32,
   },
   stats: {
     flexDirection: 'row',
-    gap: space.md,
+    gap: space.sm,
   },
   skeleton: {
     gap: space.lg,

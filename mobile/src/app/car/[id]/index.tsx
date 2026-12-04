@@ -9,7 +9,7 @@ import { TestSheet } from '../../../features/cars/TestSheet'
 import { ShareSheet } from '../../../features/share/ShareSheet'
 import { useCarParam } from '../../../features/cars/useCarParam'
 import { space } from '../../../theme/tokens'
-import { AppBar, CarImage, Card, EmptyState, IconButton, ListItem, Shortcut, ShortcutRow, Plate, Screen, SectionHeader, StatusChip, Text } from '../../../ui'
+import { AppBar, CarImage, Card, EmptyState, IconButton, ListItem, NavTile, Plate, Screen, SectionHeader, StatusChip, Text, TileGrid } from '../../../ui'
 
 const BLOCK_ICON: Record<InfoBlock['type'], LucideIcon> = {
   text: StickyNote,
@@ -60,14 +60,14 @@ export default function CarDetailsScreen() {
       </View>
 
       {/* everything about this car, one tap away */}
-      <ShortcutRow>
-        <Shortcut icon={Wrench} label="טיפולים" onPress={() => router.push(`/car/${car.id}/services`)} />
-        <Shortcut icon={Shield} label="ביטוח" onPress={() => router.push(`/car/${car.id}/insurance`)} />
-        <Shortcut icon={FileText} label="מסמכים" onPress={() => router.push(`/car/${car.id}/documents`)} />
-        <Shortcut icon={LifeBuoy} label="תא כפפות" onPress={() => router.push(`/car/${car.id}/glovebox`)} />
-        <Shortcut icon={FileSearch} label="דוח רכב" onPress={() => router.push({ pathname: '/report', params: { plate: car.plate } })} />
-        <Shortcut icon={Share2} label="שיתוף" onPress={() => setSharing(true)} />
-      </ShortcutRow>
+      <TileGrid>
+        <NavTile icon={Wrench} label="טיפולים" onPress={() => router.push(`/car/${car.id}/services`)} />
+        <NavTile icon={Shield} label="ביטוח" onPress={() => router.push(`/car/${car.id}/insurance`)} />
+        <NavTile icon={FileText} label="מסמכים" onPress={() => router.push(`/car/${car.id}/documents`)} />
+        <NavTile icon={LifeBuoy} label="תא כפפות" onPress={() => router.push(`/car/${car.id}/glovebox`)} />
+        <NavTile icon={FileSearch} label="דוח רכב" onPress={() => router.push({ pathname: '/report', params: { plate: car.plate } })} />
+        <NavTile icon={Share2} label="שיתוף" onPress={() => setSharing(true)} />
+      </TileGrid>
 
       <Card padded={false}>
         <ListItem

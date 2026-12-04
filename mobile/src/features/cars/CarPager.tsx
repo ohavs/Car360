@@ -8,7 +8,7 @@ import { useTheme } from '../../theme/ThemeProvider'
 import { radius, space } from '../../theme/tokens'
 import { CarImage, Touchable } from '../../ui'
 
-const PAGER_HEIGHT = 210
+const PAGER_HEIGHT = 170
 
 /** Swipe between cars — a native ViewPager, laid out right-to-left. */
 export function CarPager({

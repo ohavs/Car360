@@ -1,15 +1,23 @@
 import { useRouter } from 'expo-router'
-import { CalendarClock, CalendarPlus, CheckCircle2, ChevronLeft, RefreshCw } from 'lucide-react-native'
+import { CalendarClock, CalendarPlus, Check, CheckCircle2, ChevronLeft, Pencil, RefreshCw, type LucideIcon } from 'lucide-react-native'
 import { useState } from 'react'
 import { View } from 'react-native'
 import type { Car, CustomReminder, DerivedReminder } from '@shared/types'
-import { dueLabel, formatDate } from '@shared/utils'
-import { patchCar } from '../../data/mutations'
+import { dueLabel, formatDate, todayISO } from '@shared/utils'
+import { patchCar, saveRecord } from '../../data/mutations'
 import { routeForReminder } from '../../data/reminders'
 import { addToCalendar } from '../../lib/calendar'
+import { haptic } from '../../lib/haptics'
 import { ListItem, Sheet, useSnackbar } from '../../ui'
 import { TestSheet } from '../cars/TestSheet'
 import { ReminderSheet } from './ReminderSheet'
+
+/** The one thing a reminder most likely wants, as a button on its row. */
+export interface QuickAction {
+  label: string
+  icon: LucideIcon
+  run: () => void
+}
 
 type Open =
   | { kind: 'test' | 'license'; carId: string }
@@ -53,12 +61,46 @@ export function useReminderOpener(cars: Car[], customs: CustomReminder[], active
     const id = keyTail(r.key)
     try {
       await patchCar(car.id, { blocks: car.blocks.map((b) => (b.id === id ? { ...b, remind: false } : b)) })
+      haptic.medium()
       snack(`"${r.title}" סומן כבוצע`, {
         tone: 'success',
         action: { label: 'ביטול', onPress: () => void patchCar(car.id, { blocks: car.blocks }) },
       })
     } catch {
       snack('העדכון נכשל — בדקו את החיבור ונסו שוב', { tone: 'error' })
+    }
+  }
+
+  const customDone = async (custom: CustomReminder) => {
+    try {
+      await saveRecord('reminders', { ...custom, done: true, doneAt: todayISO(), updatedAt: Date.now() })
+      haptic.medium()
+      snack(`"${custom.title}" בוצע`, {
+        tone: 'success',
+        action: { label: 'ביטול', onPress: () => void saveRecord('reminders', { ...custom, updatedAt: Date.now() }) },
+      })
+    } catch {
+      snack('העדכון נכשל — בדקו את החיבור ונסו שוב', { tone: 'error' })
+    }
+  }
+
+  /** done, renew or update - straight from the row, without opening anything first */
+  const quickAction = (r: DerivedReminder): QuickAction => {
+    const tail = keyTail(r.key)
+    switch (r.source) {
+      case 'service':
+        return { label: 'בוצע', icon: Check, run: () => router.push({ pathname: '/car/[id]/service-edit', params: { id: r.carId, from: tail } }) }
+      case 'insurance':
+        return { label: 'חידוש', icon: RefreshCw, run: () => router.push({ pathname: '/car/[id]/insurance-edit', params: { id: r.carId, kind: tail } }) }
+      case 'block':
+        return { label: 'בוצע', icon: Check, run: () => void blockDone(r) }
+      case 'custom': {
+        const custom = customs.find((c) => c.id === r.customId && c.carId === r.carId)
+        if (custom) return { label: 'בוצע', icon: Check, run: () => void customDone(custom) }
+        return { label: 'פתיחה', icon: ChevronLeft, run: () => openReminder(r) }
+      }
+      default:
+        return { label: 'עדכון', icon: Pencil, run: () => openReminder(r) }
     }
   }
 
@@ -124,6 +166,7 @@ export function useReminderOpener(cars: Car[], customs: CustomReminder[], active
 
   return {
     openReminder,
+    quickAction,
     openTest: (carId: string) => setOpen({ kind: 'test', carId }),
     sheet,
   }
