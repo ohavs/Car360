@@ -1,7 +1,10 @@
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet'
 import { ChevronLeft, X, type LucideIcon } from 'lucide-react-native'
-import { Children, Fragment, isValidElement, useContext, useState, type ReactNode } from 'react'
-import { ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native'
+import { Children, createContext, Fragment, isValidElement, useContext, useState, type ReactNode } from 'react'
+import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native'
+// inside a sheet only the gesture-handler ScrollView can scroll sideways:
+// the sheet's own drag would take the swipe from a plain one
+import { ScrollView } from 'react-native-gesture-handler'
 import { useTheme } from '../theme/ThemeProvider'
 import { radius, space, type } from '../theme/tokens'
 import { Switch } from './choices'
@@ -15,6 +18,14 @@ import { InSheetContext } from './TextField'
  * with a hairline between them, the label at the start and the value
  * filling the rest. What shrinks is the air between fields, never a row.
  */
+
+/**
+ * A record opened to look at, not to change: inputs show their value, the
+ * choices only what was chosen, and nothing opens. A pencil in the sheet's
+ * header turns editing on (FormSheet).
+ */
+export const FormReadOnly = createContext(false)
+export const useReadOnly = () => useContext(FormReadOnly)
 
 const ROW = 56
 const LABEL_WIDTH = 92
@@ -61,6 +72,7 @@ export function TitleInput({
   error?: string | null
 }) {
   const { colors } = useTheme()
+  const readOnly = useReadOnly()
   const [focused, setFocused] = useState(false)
   return (
     <View>
@@ -73,7 +85,8 @@ export function TitleInput({
         <Input
           value={value}
           onChangeText={onChangeText}
-          placeholder={placeholder}
+          editable={!readOnly}
+          placeholder={readOnly ? '—' : placeholder}
           placeholderTextColor={colors.muted}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
@@ -114,15 +127,18 @@ export function InputRow({
   ltr?: boolean
 } & Pick<TextInputProps, 'keyboardType' | 'inputMode' | 'multiline' | 'autoCapitalize'>) {
   const { colors } = useTheme()
+  const readOnly = useReadOnly()
   return (
-    <View style={[styles.row, multiline && styles.rowMultiline]}>
-      <Text variant="label" tone="onSurfaceVariant" style={[styles.rowLabel, multiline && styles.rowLabelTop]}>
+    // a long text (notes) is a block: the label above, the text the full width under it
+    <View style={multiline ? styles.textBlock : styles.row}>
+      <Text variant={multiline ? 'caption' : 'label'} tone="onSurfaceVariant" style={multiline ? undefined : styles.rowLabel}>
         {label}
       </Text>
       <Input
         value={value}
         onChangeText={onChangeText}
-        placeholder={placeholder}
+        editable={!readOnly}
+        placeholder={readOnly ? '—' : placeholder}
         placeholderTextColor={colors.muted}
         multiline={multiline}
         accessibilityLabel={label}
@@ -131,7 +147,7 @@ export function InputRow({
         underlineColorAndroid="transparent"
         maxFontSizeMultiplier={1.3}
         textAlignVertical={multiline ? 'top' : 'center'}
-        style={[type.body, styles.rowInput, multiline && styles.rowInputMultiline, ltr && styles.ltr, { color: colors.onSurface }]}
+        style={[type.body, multiline ? styles.blockInput : styles.rowInput, ltr && styles.ltr, { color: colors.onSurface }]}
         {...input}
       />
       {suffix ? (
@@ -161,6 +177,7 @@ export function NumberCell({
   placeholder?: string
 }) {
   const { colors } = useTheme()
+  const readOnly = useReadOnly()
   const [text, setText] = useState(value != null ? String(value) : '')
   return (
     <View style={styles.cell}>
@@ -176,7 +193,8 @@ export function NumberCell({
             onChangeValue(clean ? Number(clean) : undefined)
           }}
           keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
-          placeholder={placeholder ?? '—'}
+          editable={!readOnly}
+          placeholder={readOnly ? '—' : (placeholder ?? '—')}
           placeholderTextColor={colors.muted}
           accessibilityLabel={label}
           cursorColor={colors.brand}
@@ -225,10 +243,12 @@ export function PressRow({
   onClear?: () => void
 }) {
   const { colors } = useTheme()
+  const readOnly = useReadOnly()
   return (
     <Touchable
       feedback="ripple"
       onPress={onPress}
+      disabled={readOnly}
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${value ?? placeholder ?? ''}`}
       style={styles.row}
@@ -247,7 +267,7 @@ export function PressRow({
           </Text>
         ) : null}
       </View>
-      {onClear && value ? (
+      {readOnly ? null : onClear && value ? (
         <Touchable borderless onPress={onClear} accessibilityRole="button" accessibilityLabel={`ניקוי ${label}`} style={styles.clear}>
           <X size={18} color={colors.muted} strokeWidth={2.2} />
         </Touchable>
@@ -270,8 +290,9 @@ export function SwitchRow({
   value: boolean
   onValueChange: (v: boolean) => void
 }) {
+  const readOnly = useReadOnly()
   return (
-    <Touchable feedback="ripple" onPress={() => onValueChange(!value)} accessibilityLabel={label} style={styles.row}>
+    <Touchable feedback="ripple" disabled={readOnly} onPress={() => onValueChange(!value)} accessibilityLabel={label} style={styles.row}>
       <View style={styles.switchText}>
         <Text variant="label">{label}</Text>
         {detail ? (
@@ -280,7 +301,7 @@ export function SwitchRow({
           </Text>
         ) : null}
       </View>
-      <Switch label={label} value={value} onValueChange={onValueChange} />
+      <Switch label={label} value={value} onValueChange={onValueChange} disabled={readOnly} />
     </Touchable>
   )
 }
@@ -312,6 +333,10 @@ export function TileStrip<T extends string>({
   bleed?: boolean
 }) {
   const { colors } = useTheme()
+  const readOnly = useReadOnly()
+  // looking, not choosing: only what was chosen
+  if (readOnly) tiles = tiles.filter((t) => t.value === selected)
+  if (tiles.length === 0) return null
   return (
     <ScrollView
       horizontal
@@ -326,6 +351,7 @@ export function TileStrip<T extends string>({
           <Touchable
             key={t.value}
             onPress={() => onSelect(t.value)}
+            disabled={readOnly}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             style={[
@@ -370,11 +396,10 @@ const styles = StyleSheet.create({
     gap: space.md,
     paddingHorizontal: space.lg,
   },
-  rowMultiline: { alignItems: 'flex-start', paddingVertical: space.md },
   rowLabel: { width: LABEL_WIDTH },
-  rowLabelTop: { paddingTop: 2 },
   rowInput: { flex: 1, minHeight: ROW - 2, paddingVertical: 0, paddingHorizontal: 0, textAlign: 'right' },
-  rowInputMultiline: { minHeight: 24, maxHeight: 160, paddingTop: 0 },
+  textBlock: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.xs },
+  blockInput: { minHeight: 24, paddingVertical: 0, paddingHorizontal: 0, textAlign: 'right' },
   ltr: { writingDirection: 'ltr' },
   switchText: { flex: 1, gap: 2 },
   pressValue: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: space.sm },

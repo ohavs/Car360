@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native'
 import type { BlockType, InfoBlock } from '@shared/types'
 import { formatDate, newId } from '@shared/utils'
 import { space } from '../../theme/tokens'
-import { Button, ConfirmDialog, DateField, FieldGroup, GroupBlock, InputRow, PressRow, SwitchRow, Text, TileStrip, type Tile } from '../../ui'
+import { Button, ConfirmDialog, DateField, FieldGroup, GroupBlock, InputRow, PressRow, SwitchRow, Text, TileStrip, useReadOnly, type Tile } from '../../ui'
 
 export const BLOCK_ICON: Record<BlockType, LucideIcon> = {
   text: StickyNote,
@@ -37,6 +37,7 @@ export function BlocksEditor({
   onChange: (blocks: InfoBlock[]) => void
   title?: string
 }) {
+  const readOnly = useReadOnly()
   const [open, setOpen] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<InfoBlock | null>(null)
@@ -67,6 +68,8 @@ export function BlocksEditor({
     setOpen(b.id)
   }
 
+  if (readOnly && blocks.length === 0) return null
+
   return (
     <>
       <FieldGroup title={title}>
@@ -94,7 +97,7 @@ export function BlocksEditor({
             />
           ),
         )}
-        <PressRow icon={Plus} label="הוספת שדה משלכם" placeholder="קוד רדיו, מוסך קבוע…" onPress={add} />
+        {!readOnly && <PressRow icon={Plus} label="הוספת שדה משלכם" placeholder="קוד רדיו, מוסך קבוע…" onPress={add} />}
       </FieldGroup>
       <ConfirmDialog
         visible={Boolean(confirming)}

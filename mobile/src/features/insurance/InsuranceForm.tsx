@@ -7,7 +7,7 @@ import { useLiveSub } from '../../data/live'
 import { deleteRecord, saveRecord } from '../../data/mutations'
 import { DateField, FieldGroup, GroupBlock, InputRow, NumberCell, PhotoStrip, TileStrip, TitleInput, useSnackbar } from '../../ui'
 import { BlocksEditor } from '../forms/BlocksEditor'
-import { FormSheet, useSaver, useSheetRoute } from '../forms/FormSheet'
+import { FormSheet, useEditMode, useSaver, useSheetRoute } from '../forms/FormSheet'
 import { scanPolicy, type PolicyFields } from '../scan/smartScan'
 import { useSmartFill } from '../scan/useSmartFill'
 import { isDirty } from '../../lib/dirty'
@@ -67,6 +67,7 @@ export function InsuranceForm({
 }) {
   const snack = useSnackbar()
   const route = useSheetRoute()
+  const mode = useEditMode(!initial)
   const [start] = useState<InsuranceRecord>(() => {
     if (initial) return initial
     const startDate = previous?.endDate ? dayAfter(previous.endDate) : todayISO()
@@ -170,7 +171,8 @@ export function InsuranceForm({
   return (
     <FormSheet
       route={route}
-      title={initial ? 'עריכת פוליסה' : renewKind ? `חידוש ביטוח ${renewKind}` : 'פוליסה חדשה'}
+      mode={mode}
+      title={initial ? (mode.editing ? 'עריכת פוליסה' : 'פוליסה') : renewKind ? `חידוש ביטוח ${renewKind}` : 'פוליסה חדשה'}
       subtitle={carDisplayName(car)}
       dirty={dirty}
       saving={saving}
@@ -183,7 +185,7 @@ export function InsuranceForm({
     >
       {smart.status}
       <TitleInput value={draft.company} onChangeText={setCompany} placeholder="חברת הביטוח" error={errors.company} />
-      {companies.length > 0 && !companies.some((c) => c.value === draft.company) ? (
+      {mode.editing && companies.length > 0 && !companies.some((c) => c.value === draft.company) ? (
         <TileStrip tiles={companies} selected={draft.company} onSelect={setCompany} />
       ) : null}
 

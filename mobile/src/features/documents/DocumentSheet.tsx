@@ -9,7 +9,7 @@ import { deleteRecord, saveRecord } from '../../data/mutations'
 import { useTheme } from '../../theme/ThemeProvider'
 import { radius, space } from '../../theme/tokens'
 import { Button, FieldGroup, InputRow, Text, TileStrip, Touchable, useSnackbar } from '../../ui'
-import { FormSheet, useSaver, useLocalSheet } from '../forms/FormSheet'
+import { FormSheet, useEditMode, useLocalSheet, useSaver } from '../forms/FormSheet'
 import { isDirty } from '../../lib/dirty'
 
 export const CATEGORIES: DocumentCategory[] = ['רישיון רכב', 'ביטוח', 'טסט', 'קבלה', 'תמונה', 'אחר']
@@ -28,6 +28,7 @@ export function DocumentSheet({
   const { colors } = useTheme()
   const snack = useSnackbar()
   const sheet = useLocalSheet(onClose)
+  const mode = useEditMode(!doc)
   const [start] = useState<CarDocument>(
     () => doc ?? { id: newId(), carId, title: '', category: 'רישיון רכב', imageUrl: '', createdAt: 0, updatedAt: 0 },
   )
@@ -106,8 +107,9 @@ export function DocumentSheet({
   return (
     <FormSheet
       route={sheet}
+      mode={mode}
       size="auto"
-      title={doc ? 'עריכת מסמך' : 'מסמך חדש'}
+      title={doc ? (mode.editing ? 'עריכת מסמך' : 'מסמך') : 'מסמך חדש'}
       dirty={dirty}
       saving={saving}
       saveLabel={saveLabel}
@@ -121,6 +123,7 @@ export function DocumentSheet({
         <Touchable
           feedback="scale"
           onPress={() => void pick('library')}
+          disabled={!mode.editing}
           accessibilityLabel="החלפת התמונה"
           style={[styles.preview, { backgroundColor: colors.surfaceContainer }]}
         >

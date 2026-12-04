@@ -19,7 +19,7 @@ import {
   TitleInput,
   useSnackbar,
 } from '../../ui'
-import { FormSheet, useSaver, useSheetRoute } from '../forms/FormSheet'
+import { FormSheet, useEditMode, useSaver, useSheetRoute } from '../forms/FormSheet'
 import { scanReceipt, type ReceiptFields } from '../scan/smartScan'
 import { useSmartFill } from '../scan/useSmartFill'
 
@@ -44,6 +44,7 @@ const SUGGESTIONS = ['טיפול תקופתי', 'החלפת שמן', 'צמיגי
 export function ServiceForm({ car, initial, from }: { car: Car; initial?: ServiceRecord; from?: ServiceRecord }) {
   const snack = useSnackbar()
   const route = useSheetRoute()
+  const mode = useEditMode(!initial)
   const [start] = useState<ServiceRecord>(
     () =>
       initial ?? {
@@ -133,7 +134,8 @@ export function ServiceForm({ car, initial, from }: { car: Car; initial?: Servic
   return (
     <FormSheet
       route={route}
-      title={initial ? 'עריכת טיפול' : from ? 'תיעוד טיפול שבוצע' : 'טיפול חדש'}
+      mode={mode}
+      title={initial ? (mode.editing ? 'עריכת טיפול' : 'טיפול') : from ? 'תיעוד טיפול שבוצע' : 'טיפול חדש'}
       subtitle={carDisplayName(car)}
       dirty={dirty}
       saving={saving}
@@ -146,7 +148,7 @@ export function ServiceForm({ car, initial, from }: { car: Car; initial?: Servic
     >
       {smart.status}
       <TitleInput value={draft.title} onChangeText={setTitle} placeholder="מה נעשה?" error={error} />
-      <TileStrip tiles={SUGGESTIONS} selected={draft.title} onSelect={setTitle} />
+      {mode.editing && <TileStrip tiles={SUGGESTIONS} selected={draft.title} onSelect={setTitle} />}
 
       <FieldGroup>
         <DateField
@@ -159,7 +161,7 @@ export function ServiceForm({ car, initial, from }: { car: Car; initial?: Servic
           clearable={false}
         />
         <InputRow label="מוסך" value={draft.garage ?? ''} onChangeText={(v) => set('garage', v || undefined)} placeholder="שם המוסך" />
-        {garages.length > 0 && !garages.some((g) => g.value === draft.garage) ? (
+        {mode.editing && garages.length > 0 && !garages.some((g) => g.value === draft.garage) ? (
           <GroupBlock>
             <TileStrip tiles={garages} selected={draft.garage} onSelect={(g) => set('garage', g)} bleed={false} />
           </GroupBlock>

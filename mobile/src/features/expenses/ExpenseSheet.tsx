@@ -4,7 +4,7 @@ import { agoLabel, formatDate, formatNumber, newId, todayISO } from '@shared/uti
 import { deleteRecord, recordOdometer, saveRecord } from '../../data/mutations'
 import { isDirty } from '../../lib/dirty'
 import { DateField, FieldGroup, InputRow, NumberCell, PairRow, Text, TileStrip, useSnackbar } from '../../ui'
-import { FormSheet, useSaver, useLocalSheet } from '../forms/FormSheet'
+import { FormSheet, useEditMode, useLocalSheet, useSaver } from '../forms/FormSheet'
 
 export const EXPENSE_CATEGORIES: ExpenseCategory[] = ['דלק', 'חניה', 'כביש אגרה', 'דוח', 'שטיפה', 'אחר']
 
@@ -19,6 +19,7 @@ export const categoryLabel = (c: ExpenseCategory, car: Car) => (c === 'דלק' &
 export function ExpenseSheet({ car, expense, onClose }: { car: Car; expense?: ExpenseRecord; onClose: () => void }) {
   const snack = useSnackbar()
   const sheet = useLocalSheet(onClose)
+  const mode = useEditMode(!expense)
   const electric = isElectric(car)
   const [start] = useState<ExpenseRecord>(
     () => expense ?? { id: newId(), carId: car.id, category: 'דלק', date: todayISO(), amount: 0, createdAt: 0, updatedAt: 0 },
@@ -75,7 +76,8 @@ export function ExpenseSheet({ car, expense, onClose }: { car: Car; expense?: Ex
   return (
     <FormSheet
       route={sheet}
-      title={expense ? 'עריכת הוצאה' : 'הוצאה חדשה'}
+      mode={mode}
+      title={expense ? (mode.editing ? 'עריכת הוצאה' : 'הוצאה') : 'הוצאה חדשה'}
       dirty={dirty}
       saving={saving}
       saveLabel={saveLabel}

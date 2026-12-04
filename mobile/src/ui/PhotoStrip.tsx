@@ -1,11 +1,13 @@
 import { Image } from 'expo-image'
 import { Camera, FileType2, ImagePlus, Images, ScanLine, X } from 'lucide-react-native'
 import { useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { ScrollView } from 'react-native-gesture-handler'
 import { pickImages, pickErrorMessage, type PickSource } from '../data/images'
 import { useTheme } from '../theme/ThemeProvider'
 import { radius, space } from '../theme/tokens'
 import { ConfirmDialog } from './Dialog'
+import { useReadOnly } from './form'
 import { useSnackbar } from './feedback'
 import { ListItem } from './ListItem'
 import { PhotoViewer } from './PhotoViewer'
@@ -31,6 +33,7 @@ export function PhotoStrip({
 }) {
   const { colors } = useTheme()
   const snack = useSnackbar()
+  const readOnly = useReadOnly()
   const [choosing, setChoosing] = useState(false)
   const [viewing, setViewing] = useState<number | null>(null)
   const [removing, setRemoving] = useState<number | null>(null)
@@ -45,26 +48,38 @@ export function PhotoStrip({
     }
   }
 
+  // looking at a record: its photos, if any, and no way to add or remove
+  if (readOnly && photos.length === 0) return null
+
   return (
     <View style={styles.root}>
       <Text variant="label" tone="onSurfaceVariant">
         {label}
       </Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        // a grouped form runs the strip to the sheet's edges, so nothing looks cut
+        style={compact ? styles.bleed : undefined}
+        contentContainerStyle={[styles.strip, compact && styles.stripBleed]}
+      >
         {photos.map((uri, i) => (
           <View key={`${i}-${uri.slice(-16)}`}>
             <Touchable onPress={() => setViewing(i)} accessibilityLabel={`תמונה ${i + 1}`} style={[styles.thumb, compact && styles.small]}>
               <Image source={uri} style={styles.image} contentFit="cover" />
             </Touchable>
-            <Touchable
-              borderless
-              onPress={() => setRemoving(i)}
-              accessibilityLabel={`הסרת תמונה ${i + 1}`}
-              hitSlop={8}
-              style={styles.remove}
-            >
-              <X size={12} color="#ffffff" strokeWidth={3} />
-            </Touchable>
+            {!readOnly && (
+              <Touchable
+                borderless
+                onPress={() => setRemoving(i)}
+                accessibilityLabel={`הסרת תמונה ${i + 1}`}
+                hitSlop={8}
+                style={styles.remove}
+              >
+                <X size={12} color="#ffffff" strokeWidth={3} />
+              </Touchable>
+            )}
           </View>
         ))}
         {photos.length === 0 && compact ? (
@@ -75,7 +90,13 @@ export function PhotoStrip({
               onPress={() => void add(x.source)}
               accessibilityRole="button"
               accessibilityLabel={`${label}: ${x.label}`}
-              style={[styles.pill, { backgroundColor: colors.surface, borderColor: colors.outline }]}
+              style={[
+                styles.pill,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.outline,
+                },
+              ]}
             >
               <x.icon size={18} color={colors.onSurfaceVariant} strokeWidth={1.9} />
               <Text variant="label" tone="onSurface">
@@ -92,7 +113,14 @@ export function PhotoStrip({
               onPress={() => void add(x.source)}
               accessibilityRole="button"
               accessibilityLabel={`${label}: ${x.label}`}
-              style={[styles.thumb, styles.add, { backgroundColor: colors.surfaceContainer, borderColor: colors.outline }]}
+              style={[
+                styles.thumb,
+                styles.add,
+                {
+                  backgroundColor: colors.surfaceContainer,
+                  borderColor: colors.outline,
+                },
+              ]}
             >
               <x.icon size={22} color={colors.onSurfaceVariant} strokeWidth={1.8} />
               <Text variant="caption" tone="onSurfaceVariant">
@@ -100,13 +128,21 @@ export function PhotoStrip({
               </Text>
             </Touchable>
           ))
-        ) : multiple ? (
+        ) : multiple && !readOnly ? (
           <Touchable
             feedback="scale"
             onPress={() => setChoosing(true)}
             accessibilityRole="button"
             accessibilityLabel={`הוספת ${label}`}
-            style={[styles.thumb, compact && styles.small, styles.add, { backgroundColor: colors.surfaceContainer, borderColor: colors.outline }]}
+            style={[
+              styles.thumb,
+              compact && styles.small,
+              styles.add,
+              {
+                backgroundColor: colors.surfaceContainer,
+                borderColor: colors.outline,
+              },
+            ]}
           >
             <ImagePlus size={24} color={colors.onSurfaceVariant} strokeWidth={1.8} />
           </Touchable>
@@ -165,6 +201,8 @@ const SOURCES: { source: PickSource; label: string; icon: typeof Camera }[] = [
 const styles = StyleSheet.create({
   root: { gap: space.sm },
   strip: { gap: space.sm, paddingTop: 6 },
+  bleed: { marginHorizontal: -space.xl },
+  stripBleed: { paddingHorizontal: space.xl },
   thumb: { width: 80, height: 80, borderRadius: radius.md, overflow: 'hidden' },
   small: { width: 64, height: 64 },
   pill: {
@@ -177,7 +215,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   image: { width: '100%', height: '100%' },
-  add: { alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderStyle: 'dashed' },
+  add: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+  },
   remove: {
     position: 'absolute',
     top: 4,

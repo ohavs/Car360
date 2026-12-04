@@ -1,9 +1,9 @@
 import { useNavigation } from 'expo-router'
-import { Trash2 } from 'lucide-react-native'
+import { Pencil, Trash2 } from 'lucide-react-native'
 import { useCallback, useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { space } from '../../theme/tokens'
-import { Button, ConfirmDialog, IconButton, Sheet, Text, useSnackbar } from '../../ui'
+import { Button, ConfirmDialog, FormReadOnly, IconButton, Sheet, Text, useSnackbar } from '../../ui'
 
 /**
  * An editor route shown as a full-height sheet over the screen it was opened
@@ -36,6 +36,15 @@ export function useLocalSheet(onClosed: () => void) {
   return { visible, close, onDismissed: onClosed }
 }
 
+/**
+ * A record that exists opens to be looked at; the pencil turns editing on.
+ * A new one is edited from the start.
+ */
+export function useEditMode(isNew: boolean) {
+  const [editing, setEditing] = useState(isNew)
+  return { editing, edit: useCallback(() => setEditing(true), []) }
+}
+
 export type SheetControl = ReturnType<typeof useSheetRoute>
 
 export function FormSheet({
@@ -51,6 +60,7 @@ export function FormSheet({
   deleteMessage,
   route,
   size = 'full',
+  mode,
   children,
 }: {
   title: string
@@ -66,11 +76,14 @@ export function FormSheet({
   deleteTitle?: string
   deleteMessage?: string
   route: SheetControl
+  /** from useEditMode; without it the sheet is always editing */
+  mode?: ReturnType<typeof useEditMode>
   /** auto: as tall as the content, for a short editor (an odometer reading) */
   size?: 'auto' | 'full'
   children: ReactNode
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const editing = mode?.editing ?? true
 
   return (
     <Sheet
@@ -78,26 +91,30 @@ export function FormSheet({
       size={size}
       title={title}
       subtitle={subtitle}
-      dirty={dirty && !saving}
+      dirty={editing && dirty && !saving}
       onClose={route.close}
       onDismissed={route.onDismissed}
       headerActions={
-        onDelete ? (
+        !editing && mode ? (
+          <IconButton icon={Pencil} label="עריכה" tonal onPress={mode.edit} />
+        ) : onDelete ? (
           <IconButton icon={Trash2} label="מחיקה" danger onPress={() => setConfirmDelete(true)} />
         ) : undefined
       }
       footer={
-        <View style={styles.footer}>
-          <Button label={saveLabel} variant="filled" size="large" loading={saving} onPress={onSave} style={styles.save} />
-          {saveHint ? (
-            <Text variant="caption" tone="danger" align="center">
-              {saveHint}
-            </Text>
-          ) : null}
-        </View>
+        editing ? (
+          <View style={styles.footer}>
+            <Button label={saveLabel} variant="filled" size="large" loading={saving} onPress={onSave} style={styles.save} />
+            {saveHint ? (
+              <Text variant="caption" tone="danger" align="center">
+                {saveHint}
+              </Text>
+            ) : null}
+          </View>
+        ) : undefined
       }
     >
-      {children}
+      <FormReadOnly.Provider value={!editing}>{children}</FormReadOnly.Provider>
       {onDelete && (
         <ConfirmDialog
           visible={confirmDelete}
@@ -131,7 +148,10 @@ export function useSaver() {
     try {
       await work()
     } catch {
-      snack(`${failure} — בדקו את החיבור ונסו שוב`, { tone: 'error', action: { label: 'נסו שוב', onPress: () => void run(work, failure) } })
+      snack(`${failure} — בדקו את החיבור ונסו שוב`, {
+        tone: 'error',
+        action: { label: 'נסו שוב', onPress: () => void run(work, failure) },
+      })
     } finally {
       setSaving(false)
     }

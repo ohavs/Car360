@@ -9,7 +9,7 @@ import { addToCalendar } from '../../lib/calendar'
 import { useTheme } from '../../theme/ThemeProvider'
 import { radius, space } from '../../theme/tokens'
 import { Button, DateField, FieldGroup, Text, TileStrip, TimeField, TitleInput, useSnackbar } from '../../ui'
-import { FormSheet, useSaver, useLocalSheet } from '../forms/FormSheet'
+import { FormSheet, useEditMode, useLocalSheet, useSaver } from '../forms/FormSheet'
 import { isDirty } from '../../lib/dirty'
 
 const SUGGESTIONS = ['חידוש רישיון נהיגה', 'בדיקת לחץ אוויר', 'החלפת מגבים', 'תשלום אגרה'].map((s) => ({ value: s, label: s }))
@@ -38,6 +38,7 @@ export function ReminderSheet({
 }) {
   const snack = useSnackbar()
   const sheet = useLocalSheet(onClose)
+  const mode = useEditMode(!reminder)
   const { colors } = useTheme()
   // "סימון כבוצע" opens a when-was-it-done picker in place
   const [marking, setMarking] = useState(false)
@@ -107,8 +108,9 @@ export function ReminderSheet({
   return (
     <FormSheet
       route={sheet}
+      mode={mode}
       size="auto"
-      title={reminder?.done ? 'תזכורת שבוצעה' : reminder ? 'עריכת תזכורת' : 'תזכורת חדשה'}
+      title={reminder?.done ? 'תזכורת שבוצעה' : reminder ? (mode.editing ? 'עריכת תזכורת' : 'תזכורת') : 'תזכורת חדשה'}
       subtitle={cars.length > 1 ? undefined : cars[0] ? carDisplayName(cars[0]) : undefined}
       dirty={dirty}
       saving={saving}
