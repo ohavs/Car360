@@ -1,5 +1,5 @@
 import { Tabs, type BottomTabBarProps } from 'expo-router/tabs'
-import { Bell, FileText, House, Settings } from 'lucide-react-native'
+import { Bell, FileSearch, FileText, House, Settings } from 'lucide-react-native'
 import { useReminders } from '../../data/RemindersProvider'
 import { useRegistrySync } from '../../data/registrySync'
 import { useUpdates } from '../../features/updates/UpdateProvider'
@@ -15,6 +15,7 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
   const items: NavItem[] = [
     { key: 'index', label: 'בית', icon: House },
     { key: 'reminders', label: 'תזכורות', icon: Bell, badge: urgent },
+    { key: 'report', label: 'דוח רכב', icon: FileSearch },
     { key: 'documents', label: 'מסמכים', icon: FileText },
     { key: 'settings', label: 'הגדרות', icon: Settings, badge: hasUpdate },
   ]
@@ -54,6 +55,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" />
       <Tabs.Screen name="reminders" />
+      <Tabs.Screen name="report" />
       <Tabs.Screen name="documents" />
       <Tabs.Screen name="settings" />
     </Tabs>

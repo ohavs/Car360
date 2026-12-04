@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Car as CarIcon, FileSearch, FileText, LifeBuoy, Pencil, Share2, Shield, Wrench } from 'lucide-react-native'
+import { Car as CarIcon, FileText, LifeBuoy, Pencil, Share2, Shield, Wrench } from 'lucide-react-native'
 import { Linking, StyleSheet, View } from 'react-native'
 import { carDisplayName } from '@shared/reminders'
 import { dueLabel, dueStatus, formatDate } from '@shared/utils'
@@ -56,7 +56,6 @@ export default function CarDetailsScreen() {
         <NavTile icon={Shield} label="ביטוח" onPress={() => router.push(`/car/${car.id}/insurance`)} />
         <NavTile icon={FileText} label="מסמכים" onPress={() => router.push(`/car/${car.id}/documents`)} />
         <NavTile icon={LifeBuoy} label="תא כפפות" onPress={() => router.push(`/car/${car.id}/glovebox`)} />
-        <NavTile icon={FileSearch} label="דוח רכב" onPress={() => router.push({ pathname: '/report', params: { plate: car.plate } })} />
         <NavTile icon={Share2} label="שיתוף" onPress={() => setSharing(true)} />
       </TileGrid>
 

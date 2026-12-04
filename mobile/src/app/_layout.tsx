@@ -99,7 +99,6 @@ function RootNavigator() {
           <Stack.Screen name="car/[id]/activity" />
           <Stack.Screen name="car/[id]/expenses" />
           <Stack.Screen name="notifications" />
-          <Stack.Screen name="report" />
           <Stack.Screen name="garage" />
           <Stack.Screen name="search" options={{ animation: 'fade' }} />
           <Stack.Screen name="car/new" options={EDITOR_SHEET} />
