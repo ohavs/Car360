@@ -1,8 +1,8 @@
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet'
 import { X, type LucideIcon } from 'lucide-react-native'
-import { createContext, forwardRef, useContext, useEffect, useState, type ReactNode } from 'react'
-import { StyleSheet, TextInput, View, type TextInputProps, type StyleProp, type ViewStyle } from 'react-native'
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import { createContext, forwardRef, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { I18nManager, StyleSheet, TextInput, View, type TextInputProps, type StyleProp, type ViewStyle } from 'react-native'
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated'
 import { useTheme } from '../theme/ThemeProvider'
 import { motion, radius, space, type } from '../theme/tokens'
 import { Touchable } from './Pressable'
@@ -55,15 +55,26 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
   const inSheet = useContext(InSheetContext)
   const [focused, setFocused] = useState(false)
   const filled = Boolean(value && value.length > 0)
-  const floated = useSharedValue(focused || filled ? 1 : 0)
+  const up = focused || filled
 
+  // Where the label rests (inside the field, or up on its border) is plain
+  // React state, so it is right on every render. The move between the two is
+  // only a transform that starts at the old place and settles to nothing: an
+  // animated top/fontSize could be lost on a re-render and leave the label
+  // sitting on top of the value.
+  const shift = useSharedValue(0)
+  const grow = useSharedValue(1)
+  const wasUp = useRef(up)
   useEffect(() => {
-    floated.value = withTiming(focused || filled ? 1 : 0, { duration: motion.fast })
-  }, [focused, filled, floated])
+    if (wasUp.current === up) return
+    wasUp.current = up
+    const timing = { duration: motion.fast }
+    shift.value = withSequence(withTiming(up ? LABEL_TRAVEL : -LABEL_TRAVEL, { duration: 0 }), withTiming(0, timing))
+    grow.value = withSequence(withTiming(up ? 16 / 12 : 12 / 16, { duration: 0 }), withTiming(1, timing))
+  }, [up, shift, grow])
 
-  const labelStyle = useAnimatedStyle(() => ({
-    top: 16 - floated.value * 25,
-    fontSize: 16 - floated.value * 4,
+  const labelMotion = useAnimatedStyle(() => ({
+    transform: [{ translateY: shift.value }, { scale: grow.value }],
   }))
 
   const borderColor = error ? colors.danger : focused ? colors.brand : colors.outline
@@ -87,8 +98,9 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
             numberOfLines={1}
             style={[
               styles.label,
+              up ? styles.labelUp : styles.labelDown,
               { fontFamily: type.label.fontFamily, fontWeight: '600', color: labelColor, backgroundColor: colors.surface },
-              labelStyle,
+              labelMotion,
             ]}
           >
             {label}
@@ -153,6 +165,9 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
   )
 })
 
+/** how far the label travels from inside the field to its border */
+const LABEL_TRAVEL = 25
+
 const styles = StyleSheet.create({
   box: {
     minHeight: 56,
@@ -175,7 +190,11 @@ const styles = StyleSheet.create({
     start: -4,
     paddingHorizontal: 4,
     maxWidth: '100%',
+    // grows and shrinks from its start edge, where it lines up with the value
+    transformOrigin: I18nManager.isRTL ? 'right center' : 'left center',
   },
+  labelDown: { top: 16, fontSize: 16 },
+  labelUp: { top: 16 - LABEL_TRAVEL, fontSize: 12 },
   input: {
     minHeight: 54,
     paddingVertical: 0,
