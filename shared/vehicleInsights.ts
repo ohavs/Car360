@@ -49,6 +49,8 @@ export interface RowGroup {
 export interface Insights {
   title: string
   subtitle?: string
+  /** year of manufacture, from the registry */
+  year?: number
   status: { tone: Tone; label: string }
   facts: KeyFact[]
   flags: Flag[]
@@ -665,6 +667,7 @@ export function buildInsights(report: VehicleReport, now = new Date()): Insights
   return {
     title,
     subtitle,
+    year,
     status,
     facts,
     flags: flags.sort((a, b) => FLAG_ORDER[a.tone] - FLAG_ORDER[b.tone]),

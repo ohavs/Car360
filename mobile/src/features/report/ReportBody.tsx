@@ -1,6 +1,4 @@
 import * as Clipboard from 'expo-clipboard'
-import { printToFileAsync } from 'expo-print'
-import { shareAsync } from 'expo-sharing'
 import {
   AlertTriangle,
   ChevronLeft,
@@ -19,7 +17,6 @@ import {
 } from 'lucide-react-native'
 import { useMemo, useState } from 'react'
 import { Linking, StyleSheet, View } from 'react-native'
-import { formatPlate } from '@shared/utils'
 import { buildInsights, formatRegistryDate, PAID_CHECKS, type Flag, type Insights, type KeyFact } from '@shared/vehicleInsights'
 import type { RecallRecord, VehicleReport } from '@shared/vehicleReport'
 import type { Colors } from '../../theme/palettes'
@@ -27,6 +24,7 @@ import { useTheme } from '../../theme/ThemeProvider'
 import { badge, radius, space } from '../../theme/tokens'
 import { Appear, Button, Card, Plate, StatusChip, StatusDot, Text, Touchable, useSnackbar } from '../../ui'
 import { ReportSection, Rows, SubHeading } from './ReportSection'
+import { downloadReport, openDownloaded, reportFileName } from './downloadReport'
 import { reportHtml } from './reportPdf'
 
 const INK: Record<KeyFact['tone'], keyof Colors> = { ok: 'onSurface', neutral: 'onSurface', warn: 'warning', danger: 'danger' }
@@ -99,16 +97,25 @@ export function ReportBody({ report }: { report: VehicleReport }) {
 
 function Hero({ report, ins }: { report: VehicleReport; ins: Insights }) {
   const snack = useSnackbar()
-  const [exporting, setExporting] = useState(false)
-  const exportPdf = async () => {
-    setExporting(true)
+  const [saving, setSaving] = useState(false)
+  const download = async () => {
+    setSaving(true)
+    const name = reportFileName(ins, report.plate)
     try {
-      const { uri } = await printToFileAsync({ html: reportHtml(report, ins) })
-      await shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `דוח רכב ${formatPlate(report.plate)}`, UTI: 'com.adobe.pdf' })
+      const saved = await downloadReport(reportHtml(report, ins), name)
+      if (saved) {
+        snack(`נשמר בהורדות: ${name}`, {
+          tone: 'success',
+          action: {
+            label: 'פתיחה',
+            onPress: () => void openDownloaded(saved).catch(() => snack('אין בטלפון אפליקציה שפותחת PDF', { tone: 'error' })),
+          },
+        })
+      }
     } catch {
-      snack('הכנת הקובץ נכשלה — נסו שוב', { tone: 'error' })
+      snack('שמירת הדוח נכשלה — נסו שוב', { tone: 'error' })
     } finally {
-      setExporting(false)
+      setSaving(false)
     }
   }
   return (
@@ -128,7 +135,7 @@ function Hero({ report, ins }: { report: VehicleReport; ins: Insights }) {
         <StatusChip tone={ins.status.tone} label={ins.status.label} />
         {report.recalls.length > 0 && <StatusChip tone="danger" label="ריקול פתוח" />}
       </View>
-      <Button label="שיתוף הדוח כ-PDF" icon={FileDown} variant="tonal" loading={exporting} onPress={() => void exportPdf()} />
+      <Button label="הורדת הדוח (PDF)" icon={FileDown} variant="tonal" loading={saving} onPress={() => void download()} />
     </Card>
   )
 }
