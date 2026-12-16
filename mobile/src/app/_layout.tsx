@@ -11,6 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { AuthProvider, useAuth } from '../features/auth/AuthProvider'
 import { OfflineNotice } from '../features/sync/OfflineNotice'
 import { useUploadQueue } from '../features/sync/useUploadQueue'
+import { useRebuildNotice } from '../features/storage/useRebuildNotice'
 import { NotificationsProvider } from '../features/notifications/NotificationsProvider'
 import { UpdateProvider } from '../features/updates/UpdateProvider'
 import { UpdatePrompt } from '../features/updates/UpdatePrompt'
@@ -63,6 +64,7 @@ function RootNavigator() {
   // photos taken offline upload themselves once the network is back
   useUploadQueue(Boolean(user))
   usePhotoMigration(user?.uid ?? null)
+  useRebuildNotice(Boolean(user) && !loading)
 
   useEffect(() => {
     if (!loading) void SplashScreen.hideAsync()

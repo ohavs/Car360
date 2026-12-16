@@ -12,6 +12,7 @@ import { clearCrash, crashText, readCrash } from '../../lib/crashLog'
 import { useAuth } from '../../features/auth/AuthProvider'
 import { NotificationsPanel } from '../../features/notifications/NotificationsPanel'
 import { AppearancePanel } from '../../features/settings/AppearancePanel'
+import { StoragePanel } from '../../features/storage/StoragePanel'
 import { UpdatePanel } from '../../features/updates/UpdatePanel'
 import { useUpdates } from '../../features/updates/UpdateProvider'
 import { useTheme } from '../../theme/ThemeProvider'
@@ -123,6 +124,10 @@ export default function SettingsScreen() {
             />
           )}
         </Card>
+      </CollapsibleSection>
+
+      <CollapsibleSection title="אחסון בטלפון" storeKey={sk('storage')}>
+        <StoragePanel />
       </CollapsibleSection>
 
       <View onLayout={(e) => setUpdateY(e.nativeEvent.layout.y)}>
