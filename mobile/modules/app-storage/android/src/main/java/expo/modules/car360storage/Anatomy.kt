@@ -32,6 +32,10 @@ private const val KEY_HISTORY = "anatomy2_history"
 @Suppress("UNUSED_PARAMETER")
 internal fun anatomyDue(context: Context) = true
 
+internal fun forgetAnatomy(context: Context) {
+  context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_TEXT).remove(KEY_AT).apply()
+}
+
 internal fun lastAnatomy(context: Context): Map<String, Any>? {
   val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
   val text = prefs.getString(KEY_TEXT, null) ?: return null
@@ -57,7 +61,7 @@ private fun <T> timed(db: SQLiteDatabase, sql: String, args: Array<String>?, ms:
   }
 }
 
-private fun mb(bytes: Long) = when {
+internal fun mb(bytes: Long) = when {
   bytes >= 1024 * 1024 -> String.format(Locale.US, "%.1fMB", bytes / 1048576.0)
   bytes >= 1024 -> "${bytes / 1024}KB"
   else -> "${bytes}B"
@@ -73,14 +77,14 @@ private fun span(ms: Long): String = when {
   else -> "${ms / 86_400_000}d"
 }
 
-private fun short(uid: String) = if (uid.length > 6) uid.take(6) + "…" else uid
+internal fun short(uid: String) = if (uid.length > 6) uid.take(6) + "…" else uid
 
 // ---------------------------------------------------------------------------
 // A minimal protobuf reader, just enough to say what a queued write changes.
 // The formats are Firestore's own: firestore.client.WriteBatch holding
 // google.firestore.v1.Write. A blob read only in part is read up to the cut.
 
-private class Pb(private val b: ByteArray, private var pos: Int, private val end: Int) {
+internal class Pb(private val b: ByteArray, private var pos: Int, private val end: Int) {
   constructor(b: ByteArray) : this(b, 0, b.size)
 
   fun more() = pos < end
@@ -187,7 +191,7 @@ private fun value(p: Pb): String {
   return out
 }
 
-private class Write(
+internal class Write(
   val kind: String,
   val path: String,
   /** the fields it carries, with their values */
@@ -223,7 +227,7 @@ private class Write(
 private fun docPath(name: String) = name.substringAfter("/documents/", name)
 
 /** google.firestore.v1.Write */
-private fun write(p: Pb): Write {
+internal fun write(p: Pb): Write {
   var kind = "?"
   var path = ""
   val fields = ArrayList<Pair<String, String>>()
@@ -309,7 +313,7 @@ private fun write(p: Pb): Write {
   return Write(kind, path, fields, mask, transforms, precondition)
 }
 
-private class Batch(val id: Long, val bytes: Long, val time: Long, val writes: List<Write>, val baseWrites: Int) {
+internal class Batch(val id: Long, val bytes: Long, val time: Long, val writes: List<Write>, val baseWrites: Int) {
   val shape: String
     get() = writes.joinToString(" + ") { it.shape }.ifEmpty { "?" }
 
@@ -324,7 +328,7 @@ private class Batch(val id: Long, val bytes: Long, val time: Long, val writes: L
 }
 
 /** firestore.client.WriteBatch */
-private fun batch(id: Long, bytes: Long, blob: ByteArray): Batch {
+internal fun batch(id: Long, bytes: Long, blob: ByteArray): Batch {
   val p = Pb(blob)
   var seconds = 0L
   var nanos = 0L

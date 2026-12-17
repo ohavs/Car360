@@ -23,7 +23,11 @@ export function OfflineCopyGate({ children }: { children: ReactNode }) {
         const freed = r && 'after' in r ? r.before - r.after : 0
         // said once the first screen is up, not behind the splash
         if (freed >= NOTEWORTHY) {
-          timer = setTimeout(() => snack(`העותק המקומי של הנתונים נדחס — התפנו ${formatBytes(freed)} בטלפון`, { tone: 'success' }), 2500)
+          const message =
+            r && 'repaired' in r && r.repaired
+              ? `תור השינויים בטלפון סודר — התפנו ${formatBytes(freed)}, והשינויים שלכם נשלחים לענן`
+              : `העותק המקומי של הנתונים נדחס — התפנו ${formatBytes(freed)} בטלפון`
+          timer = setTimeout(() => snack(message, { tone: 'success' }), 2500)
         }
       })
       // a failed compaction only means the copy stays as big as it was

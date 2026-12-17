@@ -99,34 +99,47 @@ internal fun compactOfflineCopy(context: Context): Map<String, Any?>? {
   // file in its default journal mode for this (folding in Firestore's WAL);
   // Firestore switches it back when it opens the file.
   val db = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE)
+  var repaired: Repaired? = null
   try {
-    // a big copy gets looked into first: what fills it, and whether its queue moves
-    if (before >= ANATOMY_MIN_BYTES && anatomyDue(context)) runCatching { takeAnatomy(context, db) }
-    val pageSize = DatabaseUtils.longForQuery(db, "PRAGMA page_size", null)
-    val stats = PageStats(
-      pageSize,
-      DatabaseUtils.longForQuery(db, "PRAGMA page_count", null),
-      DatabaseUtils.longForQuery(db, "PRAGMA freelist_count", null),
-    )
-    val worth = stats.bytes >= COMPACT_MIN_BYTES && stats.freeBytes >= stats.bytes * COMPACT_MIN_FREE_SHARE
-    if (!worth && !(forced && stats.freeBytes > 0)) return null
-    if (stats.liveBytes > COMPACT_MAX_LIVE_BYTES) return mapOf("skipped" to "large", "live" to stats.liveBytes.toDouble())
-    // the rewritten data passes through a journal before the file is cut down
-    if (file.parentFile!!.usableSpace < stats.liveBytes * 2 + 32L * 1024 * 1024) {
-      return mapOf("skipped" to "space", "live" to stats.liveBytes.toDouble())
+    if (before >= ANATOMY_MIN_BYTES) {
+      // a big copy gets looked into first: what fills it, and whether its queue moves
+      if (anatomyDue(context)) runCatching { takeAnatomy(context, db) }
+      // a queue flooded by the old token loop is rebuilt without the repeats (QueueRepair.kt)
+      repaired = repairWriteQueue(context, db, file)
     }
-    db.execSQL("VACUUM")
-    // only matters if the file stayed in WAL mode: hand the rewrite to the file
-    runCatching { db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() } }
+    if (repaired == null) {
+      val pageSize = DatabaseUtils.longForQuery(db, "PRAGMA page_size", null)
+      val stats = PageStats(
+        pageSize,
+        DatabaseUtils.longForQuery(db, "PRAGMA page_count", null),
+        DatabaseUtils.longForQuery(db, "PRAGMA freelist_count", null),
+      )
+      val worth = stats.bytes >= COMPACT_MIN_BYTES && stats.freeBytes >= stats.bytes * COMPACT_MIN_FREE_SHARE
+      if (!worth && !(forced && stats.freeBytes > 0)) return null
+      if (stats.liveBytes > COMPACT_MAX_LIVE_BYTES) return mapOf("skipped" to "large", "live" to stats.liveBytes.toDouble())
+      // the rewritten data passes through a journal before the file is cut down
+      if (file.parentFile!!.usableSpace < stats.liveBytes * 2 + 32L * 1024 * 1024) {
+        return mapOf("skipped" to "space", "live" to stats.liveBytes.toDouble())
+      }
+      db.execSQL("VACUUM")
+      // only matters if the file stayed in WAL mode: hand the rewrite to the file
+      runCatching { db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() } }
+    }
   } finally {
     db.close()
   }
 
-  val after = offlineCopyFiles(context).sumOf { it.length() }
+  val size = { offlineCopyFiles(context).sumOf { it.length() } }
+  repaired?.let {
+    if (!swapIn(context, file, it, before, size)) return null
+    // what the look found is history now
+    forgetAnatomy(context)
+  }
+  val after = size()
   prefs.edit()
     .putLong(KEY_LAST_AT, System.currentTimeMillis())
     .putLong(KEY_LAST_BEFORE, before)
     .putLong(KEY_LAST_AFTER, after)
     .apply()
-  return mapOf("before" to before.toDouble(), "after" to after.toDouble())
+  return mapOf("before" to before.toDouble(), "after" to after.toDouble(), "repaired" to (repaired != null))
 }

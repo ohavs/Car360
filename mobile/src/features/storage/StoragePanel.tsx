@@ -7,7 +7,17 @@ import { recordCrash } from '../../lib/crashLog'
 import { useTheme } from '../../theme/ThemeProvider'
 import { radius, space } from '../../theme/tokens'
 import { Button, Card, ConfirmDialog, ProgressBar, Spinner, Text, useSnackbar } from '../../ui'
-import { measureStorage, restartAndCompact, storageLabel, storageText, visibleFolders, worthCompacting, type StorageReport } from './storage'
+import {
+  checkCloud,
+  measureStorage,
+  restartAndCompact,
+  storageLabel,
+  storageText,
+  visibleFolders,
+  worthCompacting,
+  type CloudState,
+  type StorageReport,
+} from './storage'
 
 /**
  * Settings → "Storage": what Android counts as Car360's data, folder by
@@ -20,9 +30,12 @@ export function StoragePanel() {
   const [report, setReport] = useState<StorageReport | null>(null)
   const [measuring, setMeasuring] = useState(true)
   const [confirm, setConfirm] = useState(false)
+  const [cloud, setCloud] = useState<CloudState>('checking')
 
   const measure = useCallback(() => {
     setMeasuring(true)
+    setCloud('checking')
+    void checkCloud().then(setCloud)
     measureStorage()
       .then(setReport)
       .catch((e: unknown) => {
@@ -111,6 +124,22 @@ export function StoragePanel() {
         </Text>
       )}
 
+      <Text variant="caption" tone={cloud === 'waiting' ? 'warning' : 'muted'}>
+        {cloud === 'checking'
+          ? 'בודק שכל השינויים מהטלפון הגיעו לענן…'
+          : cloud === 'synced'
+            ? 'כל השינויים מהטלפון נשמרו בענן'
+            : 'יש שינויים מהטלפון שעוד לא הגיעו לענן'}
+      </Text>
+
+      {report?.repair && (
+        <Text variant="caption" tone="muted">
+          {report.repair.text.startsWith('write queue repaired')
+            ? `תור השינויים סודר ב־${new Date(report.repair.at).toLocaleDateString('he-IL')}: נשארו השינויים שלכם, הוסרו מיליוני כפילויות של רישום ההתראות`
+            : `תור השינויים לא סודר (${new Date(report.repair.at).toLocaleDateString('he-IL')}) — הפרטים ב״העתקת הפירוט״`}
+        </Text>
+      )}
+
       {last && (
         <Text variant="caption" tone="muted">
           {`דחיסה אחרונה: ${new Date(last.at).toLocaleDateString('he-IL')} · ${formatBytes(last.before)} ← ${formatBytes(last.after)}`}
@@ -136,7 +165,7 @@ export function StoragePanel() {
             label="העתקת הפירוט"
             icon={Copy}
             variant="text"
-            onPress={() => void Clipboard.setStringAsync(storageText(report)).then(() => snack('הפירוט הועתק', { tone: 'success' }))}
+            onPress={() => void Clipboard.setStringAsync(storageText(report, cloud)).then(() => snack('הפירוט הועתק', { tone: 'success' }))}
           />
         )}
       </View>

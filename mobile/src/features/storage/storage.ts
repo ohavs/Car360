@@ -1,4 +1,5 @@
 import { getAuth } from '@react-native-firebase/auth'
+import { getFirestore, waitForPendingWrites } from '@react-native-firebase/firestore'
 import CarStorage, { type CompactResult, type StorageFolder, type StorageReport } from '../../../modules/app-storage'
 import { formatBytes } from '../../lib/format'
 import { installedVersion } from '../updates/releases'
@@ -62,8 +63,25 @@ function tree(report: StorageReport, keep: (f: StorageFolder) => boolean, perPar
   return out
 }
 
+/** Whether the server has confirmed every change made on this phone. */
+export type CloudState = 'checking' | 'synced' | 'waiting'
+
+/** 'synced' once the server confirms every change made so far, 'waiting' if it hasn't within `ms`. */
+export function checkCloud(ms = 10_000): Promise<Exclude<CloudState, 'checking'>> {
+  return Promise.race([
+    waitForPendingWrites(getFirestore()).then(() => 'synced' as const),
+    new Promise<'waiting'>((resolve) => setTimeout(() => resolve('waiting'), ms)),
+  ]).catch(() => 'waiting' as const)
+}
+
+const CLOUD_TEXT: Record<CloudState, string> = {
+  checking: 'still checking',
+  synced: 'every change on this phone is confirmed',
+  waiting: 'changes still waiting after 10s',
+}
+
 /** The whole report as plain text, to paste into a message. */
-export function storageText(report: StorageReport): string {
+export function storageText(report: StorageReport, cloud?: CloudState): string {
   const lines = [`Car360 ${installedVersion.name} (${installedVersion.code}) — storage`]
   if (report.system) {
     const s = report.system
@@ -82,6 +100,8 @@ export function storageText(report: StorageReport): string {
   // the queues below are per account: which one is signed in now
   const uid = getAuth().currentUser?.uid
   lines.push('', `signed in: ${uid ? `${uid.slice(0, 6)}…` : 'nobody'}`)
+  if (cloud) lines.push(`cloud: ${CLOUD_TEXT[cloud]}`)
+  if (report.repair) lines.push('', `${new Date(report.repair.at).toISOString()} ${report.repair.text}`)
   if (report.anatomy) lines.push('', `offline copy, as of ${new Date(report.anatomy.at).toISOString()}:`, report.anatomy.text)
   lines.push('', report.firestoreLog.length ? 'Firestore log, this run:' : 'Firestore log, this run: nothing')
   for (const line of report.firestoreLog) lines.push(`  ${line}`)

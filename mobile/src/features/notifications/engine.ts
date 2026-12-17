@@ -124,22 +124,53 @@ export async function sendLocalTest(): Promise<void> {
   })
 }
 
+const DAY = 86_400_000
+
+/** which account and token were last written to the cloud, and when */
+interface Registered {
+  key: string
+  at: number
+}
+
 /**
  * Stores this device's FCM token under the user, so the server can push to it
  * (changes made on another device, cars shared with you). Also records the
  * email, which is how the server finds the people a car is shared with.
+ *
+ * At most once a day per account and token (or when asked, `force`): the
+ * server only wants to know whether a phone was seen in the last few days.
+ * That matters more than it looks — expo-notifications announces every token
+ * it fetches to the token listener, and the listener used to fetch again, so
+ * the two fed each other: 5 million writes queued on one phone.
+ *
+ * The server's confirmation is not awaited (offline it never comes); the
+ * writes wait safely in Firestore's queue meanwhile.
  */
-export async function registerPushToken(user: { uid: string; email: string; displayName: string }): Promise<string | null> {
-  const { data: token } = await Notifications.getDevicePushTokenAsync()
+export async function registerPushToken(
+  user: { uid: string; email: string; displayName: string },
+  options: { token?: string; force?: boolean } = {},
+): Promise<string | null> {
+  const token = options.token ?? (await Notifications.getDevicePushTokenAsync()).data
   if (typeof token !== 'string' || !token) return null
-  const db = getFirestore()
-  const now = Date.now()
-  await setDoc(
-    doc(db, 'users', user.uid, 'fcmTokens', token),
-    { platform: 'android', device: DeviceHealth.manufacturer(), updatedAt: now },
-    { merge: true },
-  )
-  await setDoc(doc(db, 'users', user.uid), { email: user.email.toLowerCase(), displayName: user.displayName }, { merge: true })
   writePref('pushToken', token)
+
+  const key = `${user.uid}:${token}`
+  const last = readPref<Registered | null>('pushTokenRegistered', null)
+  if (!options.force && last?.key === key && Date.now() - last.at < DAY) return token
+  // noted before writing, so a call that comes in meanwhile stops right here
+  writePref('pushTokenRegistered', { key, at: Date.now() } satisfies Registered)
+
+  const db = getFirestore()
+  Promise.all([
+    setDoc(
+      doc(db, 'users', user.uid, 'fcmTokens', token),
+      { platform: 'android', device: DeviceHealth.manufacturer(), updatedAt: Date.now() },
+      { merge: true },
+    ),
+    setDoc(doc(db, 'users', user.uid), { email: user.email.toLowerCase(), displayName: user.displayName }, { merge: true }),
+  ]).catch(() => {
+    // refused (not merely unconfirmed): the next launch tries again
+    if (readPref<Registered | null>('pushTokenRegistered', null)?.key === key) writePref('pushTokenRegistered', null)
+  })
   return token
 }

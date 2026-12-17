@@ -23,6 +23,8 @@ export interface StorageReport {
   /** what fills the offline copy — above all the queue of writes the server has
    *  not confirmed — taken at each launch while it is big */
   anatomy: { at: number; text: string } | null
+  /** the last repair of a write queue flooded by the old token loop (or why it was not done) */
+  repair: { at: number; text: string } | null
   /** Firestore's warnings in this run of the app (why its streams close), repeats folded */
   firestoreLog: string[]
   /** largest first; folders and files down to depth 3, 256KB and up */
@@ -31,7 +33,8 @@ export interface StorageReport {
 }
 
 export type CompactResult =
-  | { before: number; after: number }
+  /** `repaired`: the queue of unconfirmed writes was rebuilt without the token loop's repeats */
+  | { before: number; after: number; repaired?: boolean }
   | { skipped: 'large' | 'space'; live: number }
   | null
 

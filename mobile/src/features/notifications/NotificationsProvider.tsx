@@ -100,11 +100,15 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     [user],
   )
 
-  // the FCM token, once notifications are allowed
+  // the FCM token, once notifications are allowed. The listener hears every
+  // token fetched (ours included) and only passes it on: fetching again from
+  // here is what once looped forever
   useEffect(() => {
     if (!user || permission !== 'granted') return
     registerPushToken(user).then(setPushToken, () => {})
-    const sub = Notifications.addPushTokenListener(() => void registerPushToken(user).then(setPushToken, () => {}))
+    const sub = Notifications.addPushTokenListener(({ data }) => {
+      if (typeof data === 'string') registerPushToken(user, { token: data }).then(setPushToken, () => {})
+    })
     return () => sub.remove()
   }, [user, permission])
 
@@ -185,7 +189,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const retryPushToken = useCallback(async () => {
     if (!user) return false
     try {
-      const token = await registerPushToken(user)
+      const token = await registerPushToken(user, { force: true })
       setPushToken(token)
       return Boolean(token)
     } catch {
