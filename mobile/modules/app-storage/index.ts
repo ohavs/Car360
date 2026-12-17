@@ -15,21 +15,29 @@ export interface StorageReport {
   system: { app: number; data: number; cache: number } | null
   /** everything the walk found, in all the app's folders */
   scanned: number
-  /** Firestore's offline copy */
+  /** Firestore's offline copy, on disk */
   offlineCopy: number
+  /** how much of it is data (the rest is empty pages); null if unreadable */
+  offlineCopyLive: number | null
+  lastCompaction: { at: number; before: number; after: number } | null
   /** largest first; folders and files down to depth 3, 256KB and up */
   folders: StorageFolder[]
   largest: { path: string; bytes: number }[]
 }
 
+export type CompactResult =
+  | { before: number; after: number }
+  | { skipped: 'large' | 'space'; live: number }
+  | null
+
 declare class CarStorageModule {
   /** Walks every folder the app owns. Takes a moment on a full phone. */
   report(): Promise<StorageReport>
-  /** Stops the app, deletes Firestore's offline copy and starts the app again.
-   *  Only after every local change has reached the server. */
-  rebuildOfflineCopy(): void
-  /** bytes the last rebuild freed, once; null otherwise */
-  consumeRebuildResult(): number | null
+  /** Shrinks Firestore's offline copy to its data. Only the first call in a
+   *  process does anything — it has to come before Firestore opens the copy. */
+  compactOfflineCopy(): Promise<CompactResult>
+  /** Restarts the app; the launch compacts the offline copy. */
+  restartAndCompact(): void
 }
 
 export default requireNativeModule<CarStorageModule>('CarStorage')

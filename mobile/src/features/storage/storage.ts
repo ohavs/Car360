@@ -1,14 +1,18 @@
-import { doc, getDocFromServer, getFirestore, waitForPendingWrites } from '@react-native-firebase/firestore'
-import CarStorage, { type StorageFolder, type StorageReport } from '../../../modules/app-storage'
+import CarStorage, { type CompactResult, type StorageFolder, type StorageReport } from '../../../modules/app-storage'
 import { formatBytes } from '../../lib/format'
 import { installedVersion } from '../updates/releases'
 
-export type { StorageFolder, StorageReport }
+export type { CompactResult, StorageFolder, StorageReport }
 
 export const measureStorage = () => CarStorage.report()
 
-/** Above this the offline copy is worth rebuilding: a fresh one is a few MB. */
-export const OFFLINE_COPY_WORTH_REBUILDING = 50 * 1024 * 1024
+/** The same bar the launch uses: big enough, a quarter of it empty pages, and
+ *  data small enough to rewrite through memory (see Compaction.kt). */
+export function worthCompacting(report: StorageReport): boolean {
+  const live = report.offlineCopyLive
+  if (live === null || live > 256 * 1024 * 1024) return false
+  return report.offlineCopy >= 64 * 1024 * 1024 && report.offlineCopy - live >= report.offlineCopy / 4
+}
 
 const LABELS: [RegExp, string][] = [
   [/^databases\/firestore\./, 'העותק המקומי של הנתונים'],
@@ -40,16 +44,20 @@ export function storageLabel(path: string): string | null {
  */
 export function visibleFolders(report: StorageReport): StorageFolder[] {
   const total = Math.max(report.scanned, 1)
-  const big = (f: StorageFolder) => f.bytes >= Math.max(1024 * 1024, total * 0.01)
+  return tree(report, (f) => f.bytes >= Math.max(1024 * 1024, total * 0.01), 4)
+}
+
+/** `folders` (sorted by size) as a tree: each entry followed by its children. */
+function tree(report: StorageReport, keep: (f: StorageFolder) => boolean, perParent = Infinity): StorageFolder[] {
   const out: StorageFolder[] = []
   const add = (parent: StorageFolder) => {
     out.push(parent)
     report.folders
-      .filter((f) => f.depth === parent.depth + 1 && f.path.startsWith(`${parent.path}/`) && big(f))
-      .slice(0, 4)
+      .filter((f) => f.depth === parent.depth + 1 && f.path.startsWith(`${parent.path}/`) && keep(f))
+      .slice(0, perParent)
       .forEach(add)
   }
-  report.folders.filter((f) => f.depth === 1 && big(f)).forEach(add)
+  report.folders.filter((f) => f.depth === 1 && keep(f)).forEach(add)
   return out
 }
 
@@ -60,8 +68,12 @@ export function storageText(report: StorageReport): string {
     const s = report.system
     lines.push(`Android: app ${formatBytes(s.app)} · data ${formatBytes(s.data)} · cache ${formatBytes(s.cache)}`)
   }
-  lines.push(`scanned ${formatBytes(report.scanned)} · offline copy ${formatBytes(report.offlineCopy)}`, '')
-  for (const f of report.folders) {
+  const live = report.offlineCopyLive === null ? '' : ` (data ${formatBytes(report.offlineCopyLive)})`
+  lines.push(`scanned ${formatBytes(report.scanned)} · offline copy ${formatBytes(report.offlineCopy)}${live}`)
+  const last = report.lastCompaction
+  if (last) lines.push(`last compaction ${new Date(last.at).toISOString()}: ${formatBytes(last.before)} → ${formatBytes(last.after)}`)
+  lines.push('')
+  for (const f of tree(report, () => true)) {
     lines.push(`${'  '.repeat(f.depth - 1)}${f.path}${f.dir ? '/' : ''}  ${formatBytes(f.bytes)}${f.dir ? ` · ${f.files} files` : ''}`)
   }
   lines.push('', 'largest files:')
@@ -69,34 +81,17 @@ export function storageText(report: StorageReport): string {
   return lines.join('\n')
 }
 
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([promise, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))])
-}
-
-export type RebuildBlocker = 'offline' | 'unsynced'
+let launched: Promise<CompactResult> | null = null
 
 /**
- * The offline copy only holds one thing the cloud doesn't: changes made on
- * this phone that haven't been sent yet. So it's rebuilt only when the
- * server answers right now and has confirmed every one of them.
+ * First thing at launch, before anything touches Firestore: gives the offline
+ * copy's empty pages back to the phone when there are many. Nothing in it is
+ * removed. Once per run of the app; later calls get the same answer.
  */
-export async function rebuildBlocker(uid: string): Promise<RebuildBlocker | null> {
-  const db = getFirestore()
-  try {
-    await withTimeout(getDocFromServer(doc(db, 'users', uid)), 10_000)
-  } catch {
-    return 'offline'
-  }
-  try {
-    await withTimeout(waitForPendingWrites(db), 20_000)
-  } catch {
-    return 'unsynced'
-  }
-  return null
+export function compactOnLaunch(): Promise<CompactResult> {
+  launched ??= CarStorage.compactOfflineCopy()
+  return launched
 }
 
-/** Stops the app, deletes the offline copy and starts the app again. */
-export const rebuildOfflineCopy = () => CarStorage.rebuildOfflineCopy()
-
-/** After a rebuild: how much it freed, once. */
-export const consumeRebuildResult = () => CarStorage.consumeRebuildResult()
+/** "Compact now": restarts the app, whose launch compacts the copy. */
+export const restartAndCompact = () => CarStorage.restartAndCompact()

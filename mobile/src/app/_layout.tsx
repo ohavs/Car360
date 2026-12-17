@@ -11,7 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { AuthProvider, useAuth } from '../features/auth/AuthProvider'
 import { OfflineNotice } from '../features/sync/OfflineNotice'
 import { useUploadQueue } from '../features/sync/useUploadQueue'
-import { useRebuildNotice } from '../features/storage/useRebuildNotice'
+import { OfflineCopyGate } from '../features/storage/OfflineCopyGate'
 import { NotificationsProvider } from '../features/notifications/NotificationsProvider'
 import { UpdateProvider } from '../features/updates/UpdateProvider'
 import { UpdatePrompt } from '../features/updates/UpdatePrompt'
@@ -64,7 +64,6 @@ function RootNavigator() {
   // photos taken offline upload themselves once the network is back
   useUploadQueue(Boolean(user))
   usePhotoMigration(user?.uid ?? null)
-  useRebuildNotice(Boolean(user) && !loading)
 
   useEffect(() => {
     if (!loading) void SplashScreen.hideAsync()
@@ -124,22 +123,25 @@ export default function RootLayout() {
         <KeyboardProvider>
           <ThemeProvider>
             <SnackbarProvider>
-              <AuthProvider>
-                <CarsProvider>
-                  <RemindersProvider>
-                    <NotificationsProvider>
-                      <UpdateProvider>
-                        {/* sheets are drawn where this provider is, so it sits
-                            inside every app context: anything in a sheet can
-                            read the user, the cars and the updates */}
-                        <BottomSheetModalProvider>
-                          <RootNavigator />
-                        </BottomSheetModalProvider>
-                      </UpdateProvider>
-                    </NotificationsProvider>
-                  </RemindersProvider>
-                </CarsProvider>
-              </AuthProvider>
+              {/* nothing below may open Firestore before its copy is compacted */}
+              <OfflineCopyGate>
+                <AuthProvider>
+                  <CarsProvider>
+                    <RemindersProvider>
+                      <NotificationsProvider>
+                        <UpdateProvider>
+                          {/* sheets are drawn where this provider is, so it sits
+                              inside every app context: anything in a sheet can
+                              read the user, the cars and the updates */}
+                          <BottomSheetModalProvider>
+                            <RootNavigator />
+                          </BottomSheetModalProvider>
+                        </UpdateProvider>
+                      </NotificationsProvider>
+                    </RemindersProvider>
+                  </CarsProvider>
+                </AuthProvider>
+              </OfflineCopyGate>
             </SnackbarProvider>
           </ThemeProvider>
         </KeyboardProvider>

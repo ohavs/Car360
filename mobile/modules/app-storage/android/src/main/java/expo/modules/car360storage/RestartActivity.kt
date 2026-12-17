@@ -2,7 +2,6 @@ package expo.modules.car360storage
 
 import android.app.Activity
 import android.app.ActivityManager
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Process
@@ -11,34 +10,22 @@ import java.io.File
 import kotlin.concurrent.thread
 
 /**
- * Restarts the app, optionally rebuilding Firestore's offline copy on the way.
- *
- * It runs in its own process (":restart"), so it can stop the app's main
- * process, and only once that is really gone (nothing holds the database
- * open) delete the copy, then start the app again. Firestore creates an empty
- * copy on the next launch and fills it from the cloud.
+ * Restarts the app. It runs in its own process (":restart"), so it can stop
+ * the app's main process, wait until it is really gone (Firestore's copy is
+ * closed), and start the app again — whose launch then compacts the copy.
  */
 class RestartActivity : Activity() {
   companion object {
     const val EXTRA_PID = "pid"
-    const val EXTRA_CLEAR_OFFLINE_COPY = "clearOfflineCopy"
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     val pid = intent.getIntExtra(EXTRA_PID, -1)
-    val clear = intent.getBooleanExtra(EXTRA_CLEAR_OFFLINE_COPY, false)
 
     thread(name = "car360-restart") {
-      // never touch the copy while the app might still be writing to it
-      if (stop(pid) && clear) {
-        var freed = 0L
-        for (file in offlineCopyFiles(this)) {
-          val size = file.length()
-          if (file.delete()) freed += size
-        }
-        getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(KEY_FREED, freed).commit()
-      }
+      // the new launch must not find the old one still holding the copy
+      stop(pid)
       runOnUiThread {
         packageManager.getLaunchIntentForPackage(packageName)?.component?.let {
           startActivity(Intent.makeRestartActivityTask(it))

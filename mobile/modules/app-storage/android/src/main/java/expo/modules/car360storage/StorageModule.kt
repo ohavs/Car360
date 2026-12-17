@@ -21,7 +21,6 @@ private const val MAX_LISTED_DEPTH = 3
 private const val LARGEST_FILES = 12
 
 internal const val PREFS = "car360_storage"
-internal const val KEY_FREED = "offline_copy_freed"
 
 /**
  * Where the app's space on the phone goes. Android's own screen only says
@@ -41,41 +40,25 @@ class StorageModule : Module() {
       buildReport(context)
     }
 
+    /** First thing at launch, before Firestore opens its copy: see compactOfflineCopy. */
+    AsyncFunction("compactOfflineCopy") {
+      compactOfflineCopy(context)
+    }
+
     /**
-     * Rebuilds Firestore's offline copy: the app stops, a separate process
-     * deletes the copy while nothing holds it open, and the app starts again
-     * and downloads it fresh from the cloud. The caller has to make sure every
-     * local change has reached the server first: that's all the copy holds
-     * that the cloud doesn't.
+     * "Compact now": Firestore holds the copy open as long as the app runs, so
+     * the app restarts (a separate process stops it and starts it again) and
+     * the launch compacts it before anything opens it.
      */
-    Function("rebuildOfflineCopy") {
+    Function("restartAndCompact") {
       val activity = appContext.currentActivity
         ?: throw CodedException("ERR_NO_ACTIVITY", "The app is not in the foreground", null)
+      context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_COMPACT_ON_START, true).commit()
       activity.startActivity(
-        Intent(activity, RestartActivity::class.java)
-          .putExtra(RestartActivity.EXTRA_PID, Process.myPid())
-          .putExtra(RestartActivity.EXTRA_CLEAR_OFFLINE_COPY, true),
+        Intent(activity, RestartActivity::class.java).putExtra(RestartActivity.EXTRA_PID, Process.myPid()),
       )
     }
-
-    /** Bytes freed by the last rebuild, once; null when there was none. */
-    Function("consumeRebuildResult") {
-      val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-      if (!prefs.contains(KEY_FREED)) {
-        null
-      } else {
-        val freed = prefs.getLong(KEY_FREED, 0)
-        prefs.edit().remove(KEY_FREED).apply()
-        freed.toDouble()
-      }
-    }
   }
-}
-
-/** Firestore keeps its whole offline cache in one SQLite file (plus journal) here. */
-internal fun offlineCopyFiles(context: Context): List<File> {
-  val dir = context.getDatabasePath("probe").parentFile ?: return emptyList()
-  return dir.listFiles()?.filter { it.isFile && it.name.startsWith("firestore.") } ?: emptyList()
 }
 
 private class Stat(val bytes: Long, val dir: Boolean)
@@ -164,6 +147,8 @@ private fun buildReport(context: Context): Map<String, Any?> {
     "system" to system,
     "scanned" to scanned.toDouble(),
     "offlineCopy" to offlineCopyFiles(context).sumOf { stat(it)?.bytes ?: 0L }.toDouble(),
+    "offlineCopyLive" to offlineCopyHeader(context)?.liveBytes?.toDouble(),
+    "lastCompaction" to lastCompaction(context),
     "folders" to w.folders.sortedByDescending { it["bytes"] as Double },
     "largest" to w.largest.sortedByDescending { it.second }.map { mapOf("path" to it.first, "bytes" to it.second.toDouble()) },
   )
