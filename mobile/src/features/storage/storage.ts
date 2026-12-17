@@ -1,3 +1,4 @@
+import { getAuth } from '@react-native-firebase/auth'
 import CarStorage, { type CompactResult, type StorageFolder, type StorageReport } from '../../../modules/app-storage'
 import { formatBytes } from '../../lib/format'
 import { installedVersion } from '../updates/releases'
@@ -78,7 +79,12 @@ export function storageText(report: StorageReport): string {
   }
   lines.push('', 'largest files:')
   for (const f of report.largest) lines.push(`  ${f.path}  ${formatBytes(f.bytes)}`)
+  // the queues below are per account: which one is signed in now
+  const uid = getAuth().currentUser?.uid
+  lines.push('', `signed in: ${uid ? `${uid.slice(0, 6)}…` : 'nobody'}`)
   if (report.anatomy) lines.push('', `offline copy, as of ${new Date(report.anatomy.at).toISOString()}:`, report.anatomy.text)
+  lines.push('', report.firestoreLog.length ? 'Firestore log, this run:' : 'Firestore log, this run: nothing')
+  for (const line of report.firestoreLog) lines.push(`  ${line}`)
   return lines.join('\n')
 }
 
