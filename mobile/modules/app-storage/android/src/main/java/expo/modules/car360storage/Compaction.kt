@@ -100,6 +100,8 @@ internal fun compactOfflineCopy(context: Context): Map<String, Any?>? {
   // Firestore switches it back when it opens the file.
   val db = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE)
   try {
+    // a big copy gets looked into first (once a day): what fills it
+    if (before >= ANATOMY_MIN_BYTES && anatomyDue(context)) runCatching { takeAnatomy(context, db) }
     val pageSize = DatabaseUtils.longForQuery(db, "PRAGMA page_size", null)
     val stats = PageStats(
       pageSize,

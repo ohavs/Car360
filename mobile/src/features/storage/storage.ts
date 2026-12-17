@@ -78,6 +78,7 @@ export function storageText(report: StorageReport): string {
   }
   lines.push('', 'largest files:')
   for (const f of report.largest) lines.push(`  ${f.path}  ${formatBytes(f.bytes)}`)
+  if (report.anatomy) lines.push('', `offline copy, as of ${new Date(report.anatomy.at).toISOString()}:`, report.anatomy.text)
   return lines.join('\n')
 }
 

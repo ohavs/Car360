@@ -105,6 +105,12 @@ export function StoragePanel() {
         </Text>
       )}
 
+      {report?.anatomy && (
+        <Text variant="caption" tone="muted">
+          {`פירוט מה שבתוך העותק המקומי נלקח ב־${new Date(report.anatomy.at).toLocaleDateString('he-IL')} ונכלל ב״העתקת הפירוט״`}
+        </Text>
+      )}
+
       {last && (
         <Text variant="caption" tone="muted">
           {`דחיסה אחרונה: ${new Date(last.at).toLocaleDateString('he-IL')} · ${formatBytes(last.before)} ← ${formatBytes(last.after)}`}

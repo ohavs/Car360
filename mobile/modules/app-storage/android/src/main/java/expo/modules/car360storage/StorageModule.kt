@@ -149,6 +149,7 @@ private fun buildReport(context: Context): Map<String, Any?> {
     "offlineCopy" to offlineCopyFiles(context).sumOf { stat(it)?.bytes ?: 0L }.toDouble(),
     "offlineCopyLive" to offlineCopyHeader(context)?.liveBytes?.toDouble(),
     "lastCompaction" to lastCompaction(context),
+    "anatomy" to lastAnatomy(context),
     "folders" to w.folders.sortedByDescending { it["bytes"] as Double },
     "largest" to w.largest.sortedByDescending { it.second }.map { mapOf("path" to it.first, "bytes" to it.second.toDouble()) },
   )

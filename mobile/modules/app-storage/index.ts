@@ -20,6 +20,8 @@ export interface StorageReport {
   /** how much of it is data (the rest is empty pages); null if unreadable */
   offlineCopyLive: number | null
   lastCompaction: { at: number; before: number; after: number } | null
+  /** what fills the offline copy, taken at a launch (once a day, only when it is big) */
+  anatomy: { at: number; text: string } | null
   /** largest first; folders and files down to depth 3, 256KB and up */
   folders: StorageFolder[]
   largest: { path: string; bytes: number }[]
