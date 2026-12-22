@@ -6,25 +6,26 @@ import {
   CarFront,
   CheckCircle2,
   Clock,
+  Eye,
   FilePlus2,
   FileText,
   Fuel,
   Gauge,
-  LifeBuoy,
   Plus,
   Search,
   Shield,
   Sparkles,
+  Users,
   WifiOff,
   Wrench,
   X,
   type LucideIcon,
 } from 'lucide-react-native'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { carDisplayName } from '@shared/reminders'
 import type { ExpenseRecord } from '@shared/types'
-import { agoLabel, dueLabel, dueStatus, formatNumber } from '@shared/utils'
+import { agoLabel, dueLabel, dueStatus, formatDate, formatNumber } from '@shared/utils'
 import { useGarage } from '../../data/CarsProvider'
 import { useReminders } from '../../data/RemindersProvider'
 import { useAuth } from '../../features/auth/AuthProvider'
@@ -52,7 +53,6 @@ import {
   IconButton,
   ListItem,
   NavTile,
-  Plate,
   Screen,
   SectionHeader,
   Sheet,
@@ -67,7 +67,7 @@ const RECENT = 5
 
 export default function HomeScreen() {
   const { user } = useAuth()
-  const { cars, loading, error, activeCar, setActiveCarId } = useGarage()
+  const { cars, loading, error, activeCar, setActiveCarId, roleOf } = useGarage()
   const { reminders, customs } = useReminders()
   const { hasUpdate, justUpdatedTo, whatsNew, dismissJustUpdated } = useUpdates()
   const router = useRouter()
@@ -82,6 +82,8 @@ export default function HomeScreen() {
   const { services, expenses } = records
   const activity = useActivity(activeCar, records, { expense: setEditingExpense, serviceActions: openService, policyActions: openPolicy })
   const facts = useTileFacts(records)
+  const role = roleOf(activeCar ?? undefined)
+  const editable = role !== 'view'
   const firstName = user?.displayName.split(' ')[0] ?? ''
 
   return (
@@ -108,7 +110,7 @@ export default function HomeScreen() {
           }
         />
       }
-      fab={activeCar ? <FAB icon={Plus} label="הוספה" onPress={() => setSheet('quick')} /> : undefined}
+      fab={activeCar && editable ? <FAB icon={Plus} label="הוספה" onPress={() => setSheet('quick')} /> : undefined}
     >
       {justUpdatedTo && whatsNew.length === 0 && (
         <Banner icon={CheckCircle2} tone="success" text={`Car360 עודכן לגרסה ${justUpdatedTo}`} onDismiss={dismissJustUpdated} />
@@ -142,35 +144,38 @@ export default function HomeScreen() {
         />
       ) : (
         <>
+          {/* the car and its plate (they swipe together), then the two things read most */}
           <View>
             <CarPager cars={cars} activeId={activeCar.id} onChange={setActiveCarId} onPressCar={(id) => router.push(`/car/${id}`)} />
-            {/* the plate, and next to it the two things read most: the test and the km */}
-            <View style={styles.plateRow}>
-              <Plate plate={activeCar.plate} />
-              <View style={styles.lines}>
-                <TestLine testExpiry={activeCar.testExpiry} onPress={() => opener.openTest(activeCar.id)} />
-                <OdometerLine
-                  reading={currentOdometer(readings(activeCar, services.items, expenses.items))}
-                  onPress={() => setSheet('odometer')}
-                />
+            {role !== 'owner' && (
+              <View style={styles.shared}>
+                {role === 'view' ? <Eye size={icon.sm} color={colors.muted} strokeWidth={2} /> : <Users size={icon.sm} color={colors.muted} strokeWidth={2} />}
+                <Text variant="caption" tone="muted">
+                  {role === 'view' ? 'משותף איתך · צפייה בלבד' : 'משותף איתך · עריכה'}
+                </Text>
               </View>
-            </View>
+            )}
           </View>
+          <CarStats
+            testExpiry={activeCar.testExpiry}
+            reading={currentOdometer(readings(activeCar, services.items, expenses.items))}
+            onTest={() => opener.openTest(activeCar.id)}
+            onOdometer={editable ? () => setSheet('odometer') : undefined}
+          />
 
           <AttentionCard reminders={carReminders} onOpen={opener.openReminder} action={opener.quickAction} />
 
           <TileGrid>
             <NavTile icon={Wrench} label="טיפולים" detail={facts.services} onPress={() => router.push(`/car/${activeCar.id}/services`)} />
+            {/* the policies live in the documents now: a policy that is ending speaks for the tile */}
             <NavTile
-              icon={Shield}
-              label="ביטוח"
-              detail={facts.insurance.text}
-              tone={facts.insurance.tone}
-              onPress={() => router.push(`/car/${activeCar.id}/insurance`)}
+              icon={FileText}
+              label="מסמכים"
+              detail={facts.insurance.tone === 'danger' || facts.insurance.tone === 'warning' ? `ביטוח ${facts.insurance.text}` : facts.documents}
+              tone={facts.insurance.tone === 'danger' || facts.insurance.tone === 'warning' ? facts.insurance.tone : undefined}
+              onPress={() => router.push(`/car/${activeCar.id}/documents`)}
             />
-            <NavTile icon={FileText} label="מסמכים" detail={facts.documents} onPress={() => router.push(`/car/${activeCar.id}/documents`)} />
             <NavTile icon={BarChart3} label="הוצאות" detail={facts.expenses} onPress={() => router.push(`/car/${activeCar.id}/expenses`)} />
-            <NavTile icon={LifeBuoy} label="תא כפפות" detail="מסמכים לדרך" onPress={() => router.push(`/car/${activeCar.id}/glovebox`)} />
           </TileGrid>
 
           <SectionHeader
@@ -245,41 +250,98 @@ export default function HomeScreen() {
   }
 }
 
-/** The test as a quiet line: a status dot and how long is left. Opens the test sheet. */
-function TestLine({ testExpiry, onPress }: { testExpiry?: string; onPress: () => void }) {
+/**
+ * The test and the odometer, side by side in one card: what each is, the
+ * answer large, and the detail under it. The test opens its sheet, the
+ * odometer a new reading (when the car can be written to).
+ */
+function CarStats({
+  testExpiry,
+  reading,
+  onTest,
+  onOdometer,
+}: {
+  testExpiry?: string
+  reading: Reading | null
+  onTest: () => void
+  onOdometer?: () => void
+}) {
+  const { colors } = useTheme()
   const tone = dueStatus(testExpiry)
-  const text = testExpiry ? `טסט · ${dueLabel(testExpiry)}` : 'טסט — להוספה'
+  const testInk = tone === 'danger' ? 'danger' : tone === 'warn' ? 'warning' : 'onSurface'
   return (
-    <Touchable feedback="scale" onPress={onPress} accessibilityRole="button" accessibilityLabel={text} style={styles.line}>
-      <StatusDot tone={tone} />
-      <Text variant="label" tone={tone === 'danger' ? 'danger' : 'onSurfaceVariant'} numberOfLines={1}>
-        {text}
-      </Text>
-    </Touchable>
+    <Card padded={false}>
+      <View style={styles.stats}>
+        <Stat
+          label="טסט"
+          lead={<StatusDot tone={tone} />}
+          value={testExpiry ? dueLabel(testExpiry) : '—'}
+          valueTone={testInk}
+          detail={testExpiry ? `עד ${formatDate(testExpiry)}` : 'להוספת תאריך'}
+          onPress={onTest}
+        />
+        <View style={[styles.statDivider, { backgroundColor: colors.outline }]} />
+        <Stat
+          label="קילומטראז׳"
+          lead={<Gauge size={icon.sm} color={colors.muted} strokeWidth={2} />}
+          value={reading ? `${formatNumber(reading.km)} ק״מ` : '—'}
+          detail={reading ? `עודכן ${agoLabel(reading.date)}` : onOdometer ? 'להוספת קריאה' : 'לא הוזן'}
+          onPress={onOdometer}
+        />
+      </View>
+    </Card>
   )
 }
 
-/** The last odometer reading and how long ago. Opens a new reading. */
-function OdometerLine({ reading, onPress }: { reading: Reading | null; onPress: () => void }) {
-  const { colors } = useTheme()
-  const text = reading ? `${formatNumber(reading.km)} ק״מ · ${agoLabel(reading.date)}` : 'קילומטראז׳ — להוספה'
-  return (
-    <Touchable feedback="scale" onPress={onPress} accessibilityRole="button" accessibilityLabel={text} style={styles.line}>
-      <Gauge size={icon.sm} color={colors.muted} strokeWidth={2} />
-      <Text variant="label" tone="onSurfaceVariant" numberOfLines={1}>
-        {text}
+function Stat({
+  label,
+  lead,
+  value,
+  valueTone = 'onSurface',
+  detail,
+  onPress,
+}: {
+  label: string
+  lead: ReactNode
+  value: string
+  valueTone?: 'onSurface' | 'danger' | 'warning'
+  detail: string
+  onPress?: () => void
+}) {
+  const body = (
+    <>
+      <View style={styles.statLabel}>
+        {lead}
+        <Text variant="caption" tone="onSurfaceVariant">
+          {label}
+        </Text>
+      </View>
+      <Text variant="title" tone={valueTone} numberOfLines={1}>
+        {value}
       </Text>
+      <Text variant="caption" tone="muted" numberOfLines={1}>
+        {detail}
+      </Text>
+    </>
+  )
+  return onPress ? (
+    <Touchable feedback="ripple" onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value}, ${detail}`} style={styles.stat}>
+      {body}
     </Touchable>
+  ) : (
+    <View accessible accessibilityLabel={`${label}: ${value}, ${detail}`} style={styles.stat}>
+      {body}
+    </View>
   )
 }
 
 function HomeSkeleton() {
   return (
     <View style={styles.skeleton}>
-      <Skeleton height={170} radius={radius.card} />
-      <Skeleton height={44} radius={radius.full} />
-      {[0, 1].map((r) => (
-        <View key={r} style={styles.stats}>
+      <Skeleton height={210} radius={radius.card} />
+      <Skeleton height={84} radius={radius.card} />
+      {[0].map((r) => (
+        <View key={r} style={styles.skeletonRow}>
           {[0, 1, 2].map((i) => (
             <View key={i} style={styles.flex}>
               <Skeleton height={96} radius={radius.card} />
@@ -343,27 +405,38 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  plateRow: {
+  shared: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.md,
-    paddingTop: space.sm,
+    justifyContent: 'center',
+    gap: space.xs,
+    marginTop: space.sm,
+  },
+  stats: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  stat: {
+    flex: 1,
+    gap: 2,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+  },
+  statLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+  },
+  statDivider: {
+    width: StyleSheet.hairlineWidth,
+    marginVertical: space.md,
   },
   all: {
     minHeight: 32,
     paddingHorizontal: space.sm,
     justifyContent: 'center',
   },
-  lines: {
-    flex: 1,
-  },
-  line: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    minHeight: 32,
-  },
-  stats: {
+  skeletonRow: {
     flexDirection: 'row',
     gap: space.sm,
   },

@@ -1,17 +1,16 @@
 import { useRouter } from 'expo-router'
-import { CheckCircle2 } from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native'
 import type { DerivedReminder } from '@shared/types'
 import { dueLabel, dueStatus, formatDate } from '@shared/utils'
 import { useTheme } from '../../theme/ThemeProvider'
-import { icon, space } from '../../theme/tokens'
+import { space } from '../../theme/tokens'
 import { ActionPill, Card, StatusDot, Text, Touchable } from '../../ui'
 import type { QuickAction } from '../reminders/useReminderOpener'
 
 /**
  * The first answer on the home screen: what needs action, most urgent first,
  * each with the action itself on its row (done, renew, update). A tap on the
- * row opens it for anything else. A single quiet line when nothing is due.
+ * row opens it for anything else. Nothing at all when nothing is due.
  */
 export function AttentionCard({
   reminders,
@@ -22,22 +21,14 @@ export function AttentionCard({
   reminders: DerivedReminder[]
   max?: number
   onOpen: (r: DerivedReminder) => void
-  action: (r: DerivedReminder) => QuickAction
+  /** none on a car shared view-only */
+  action: (r: DerivedReminder) => QuickAction | null
 }) {
   const { colors } = useTheme()
   const router = useRouter()
   const due = reminders.filter((r) => r.daysLeft <= 30)
 
-  if (due.length === 0) {
-    return (
-      <View style={styles.allGood}>
-        <CheckCircle2 size={icon.sm} color={colors.success} strokeWidth={2.2} />
-        <Text variant="label" tone="onSurfaceVariant">
-          הכול מסודר — אין מה שדורש טיפול
-        </Text>
-      </View>
-    )
-  }
+  if (due.length === 0) return null
 
   return (
     <View style={styles.root}>
@@ -76,7 +67,7 @@ export function AttentionCard({
                     {`${dueLabel(r.dueDate)} · ${formatDate(r.dueDate)}`}
                   </Text>
                 </View>
-                <ActionPill icon={act.icon} label={act.label} onPress={act.run} accessibilityLabel={`${act.label}: ${r.title}`} />
+                {act && <ActionPill icon={act.icon} label={act.label} onPress={act.run} accessibilityLabel={`${act.label}: ${r.title}`} />}
               </Touchable>
             </View>
           )
@@ -88,13 +79,6 @@ export function AttentionCard({
 
 const styles = StyleSheet.create({
   root: { gap: space.sm },
-  allGood: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-    paddingVertical: space.xs,
-  },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xs },
   all: { paddingHorizontal: space.sm, minHeight: 32, justifyContent: 'center' },
   flex: { flex: 1 },
