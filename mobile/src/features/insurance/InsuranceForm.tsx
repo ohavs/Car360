@@ -172,6 +172,7 @@ export function InsuranceForm({
     <FormSheet
       route={route}
       mode={mode}
+      carId={car.id}
       title={initial ? (mode.editing ? 'עריכת פוליסה' : 'פוליסה') : renewKind ? `חידוש ביטוח ${renewKind}` : 'פוליסה חדשה'}
       subtitle={carDisplayName(car)}
       dirty={dirty}

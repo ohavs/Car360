@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { Car, ExpenseRecord, InsuranceRecord, ServiceRecord } from '@shared/types'
 import { formatDate, formatMoney } from '@shared/utils'
+import { useGarage } from '../../data/CarsProvider'
 import type { Live } from '../../data/live'
 import { mix } from '../../theme/palettes'
 import { useTheme } from '../../theme/ThemeProvider'
@@ -38,6 +39,7 @@ export function ExpensesOverview({
   // the months not picked stay in the hue, faded: the outline grey vanished on the dark theme
   const dimBrand = mix(colors.brand, colors.background, 0.3)
   const router = useRouter()
+  const { canEdit } = useGarage()
   const [picked, setPicked] = useState<number | null>(null)
 
   const stats = useMemo(() => {
@@ -115,7 +117,7 @@ export function ExpensesOverview({
           <Text tone="muted" align="center">
             עוד לא תועדו עלויות. הוסיפו {electric ? 'טעינה' : 'תדלוק'}, חניה או עלות של טיפול — והסיכום יופיע כאן.
           </Text>
-          <Button label="הוצאה חדשה" icon={Plus} onPress={() => onEdit('new')} />
+          {canEdit(car.id) && <Button label="הוצאה חדשה" icon={Plus} onPress={() => onEdit('new')} />}
         </>
       ) : (
         <>

@@ -6,15 +6,28 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function myEmail() {
+      return request.auth.token.email;
+    }
+
+    // owner, or anyone the car is shared with (to look at it)
     function canAccessCar(car) {
       return isSignedIn() && (
         car.ownerId == request.auth.uid ||
-        (request.auth.token.email != null && car.sharedWith.hasAny([request.auth.token.email]))
+        (myEmail() != null && car.sharedWith.hasAny([myEmail()]))
       );
     }
 
-    function canAccessCarId(database, carId) {
-      return canAccessCar(get(/databases/$(database)/documents/cars/$(carId)).data);
+    // owner, or shared with — unless shared view-only (listed in `viewers`)
+    function canEditCar(car) {
+      return canAccessCar(car) && (
+        car.ownerId == request.auth.uid ||
+        !car.get('viewers', []).hasAny([myEmail()])
+      );
+    }
+
+    function carAt(database, carId) {
+      return get(/databases/$(database)/documents/cars/$(carId)).data;
     }
 
     // per-user profile, design preferences & FCM push tokens
@@ -43,16 +56,24 @@ service cloud.firestore {
     match /cars/{carId} {
       allow read: if canAccessCar(resource.data);
       allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
-      // owner can do anything; shared users may update everything except ownership & sharing
+      // the owner can do anything. An editor may change everything except
+      // ownership and sharing; a viewer nothing. Anyone it is shared with may
+      // take themselves off it (leave the share) and change nothing else.
       allow update: if canAccessCar(resource.data) && (
         resource.data.ownerId == request.auth.uid ||
-        (request.resource.data.ownerId == resource.data.ownerId &&
-         request.resource.data.sharedWith == resource.data.sharedWith)
+        (canEditCar(resource.data) &&
+         request.resource.data.ownerId == resource.data.ownerId &&
+         request.resource.data.sharedWith == resource.data.sharedWith &&
+         request.resource.data.get('viewers', []) == resource.data.get('viewers', [])) ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sharedWith', 'viewers', 'updatedAt']) &&
+         request.resource.data.sharedWith == resource.data.sharedWith.removeAll([myEmail()]) &&
+         request.resource.data.get('viewers', []) == resource.data.get('viewers', []).removeAll([myEmail()]))
       );
       allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
 
       match /{subcollection}/{docId} {
-        allow read, write: if canAccessCarId(database, carId);
+        allow read: if canAccessCar(carAt(database, carId));
+        allow write: if canEditCar(carAt(database, carId));
       }
     }
   }

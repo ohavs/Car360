@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native'
 import { carDisplayName } from '@shared/reminders'
 import type { Car } from '@shared/types'
 import { dueLabel, dueStatus, formatDate } from '@shared/utils'
+import { useGarage } from '../../data/CarsProvider'
 import { patchCar } from '../../data/mutations'
 import { addToCalendar } from '../../lib/calendar'
 import { syncCarNow } from '../../data/registrySync'
@@ -17,6 +18,7 @@ export function TestSheet({ car, kind = 'test', onClose }: { car: Car; kind?: 't
   const snack = useSnackbar()
   const router = useRouter()
   const [checking, setChecking] = useState(false)
+  const editable = useGarage().canEdit(car.id)
   const field = kind === 'test' ? 'testExpiry' : 'licenseExpiry'
   const value = car[field]
   const title = kind === 'test' ? 'טסט' : 'רישיון רכב'
@@ -48,7 +50,7 @@ export function TestSheet({ car, kind = 'test', onClose }: { car: Car; kind?: 't
         <Text variant="display">{value ? formatDate(value) : '—'}</Text>
         {value ? <StatusChip tone={dueStatus(value)} label={dueLabel(value)} /> : <Text tone="muted">לא הוזן תאריך</Text>}
       </View>
-      {kind === 'test' && (
+      {kind === 'test' && editable && (
         <>
           <Button label="בדיקה מול משרד התחבורה" icon={RefreshCw} variant="tonal" loading={checking} onPress={() => void check()} />
           <Text variant="caption" tone="muted" align="center">
@@ -68,7 +70,7 @@ export function TestSheet({ car, kind = 'test', onClose }: { car: Car; kind?: 't
           }
         />
       ) : null}
-      <DateField label="שינוי התאריך" value={value ?? ''} onChange={change} presets={EXPIRY_PRESETS} />
+      {editable && <DateField label="שינוי התאריך" value={value ?? ''} onChange={change} presets={EXPIRY_PRESETS} />}
       <Button
         label="כל פרטי הרכב"
         icon={CarFront}

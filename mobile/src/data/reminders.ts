@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { deriveReminders } from '@shared/reminders'
-import type { Car, CustomReminder, DerivedReminder, ExpenseRecord, InsuranceRecord, ServiceRecord } from '@shared/types'
+import { INSURANCE_CATEGORY, type Car, type CustomReminder, type DerivedReminder, type ExpenseRecord, type InsuranceRecord, type ServiceRecord } from '@shared/types'
 import { useLiveMany } from './live'
 
 // expenses carry odometer readings for the km-based service estimate
@@ -36,11 +36,14 @@ export function useAllReminders(cars: Car[]): {
   }, [cars, byCar, loading])
 }
 
+/** A car's policies: the insurance tab of its documents. */
+export const insuranceRoute = (carId: string) => `/car/${carId}/documents?tab=${encodeURIComponent(INSURANCE_CATEGORY)}`
+
 /** Where a reminder is dealt with, so one tap lands on the right screen. */
 export function routeForReminder(r: DerivedReminder): string {
   switch (r.source) {
     case 'insurance':
-      return `/car/${r.carId}/insurance`
+      return insuranceRoute(r.carId)
     case 'service':
       return `/car/${r.carId}/services`
     case 'custom':

@@ -2,6 +2,7 @@ import { useNavigation } from 'expo-router'
 import { Pencil, Trash2 } from 'lucide-react-native'
 import { useCallback, useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { useGarage } from '../../data/CarsProvider'
 import { space } from '../../theme/tokens'
 import { Button, ConfirmDialog, FormReadOnly, IconButton, Sheet, Text, useSnackbar } from '../../ui'
 
@@ -61,6 +62,7 @@ export function FormSheet({
   route,
   size = 'full',
   mode,
+  carId,
   children,
 }: {
   title: string
@@ -80,10 +82,14 @@ export function FormSheet({
   mode?: ReturnType<typeof useEditMode>
   /** auto: as tall as the content, for a short editor (an odometer reading) */
   size?: 'auto' | 'full'
+  /** the car the record belongs to: on a car shared view-only the sheet only shows */
+  carId?: string
   children: ReactNode
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const editing = mode?.editing ?? true
+  const { canEdit } = useGarage()
+  const locked = carId !== undefined && !canEdit(carId)
+  const editing = !locked && (mode?.editing ?? true)
 
   return (
     <Sheet
@@ -95,7 +101,7 @@ export function FormSheet({
       onClose={route.close}
       onDismissed={route.onDismissed}
       headerActions={
-        !editing && mode ? (
+        locked ? undefined : !editing && mode ? (
           <IconButton icon={Pencil} label="עריכה" tonal onPress={mode.edit} />
         ) : onDelete ? (
           <IconButton icon={Trash2} label="מחיקה" danger onPress={() => setConfirmDelete(true)} />
@@ -111,11 +117,15 @@ export function FormSheet({
               </Text>
             ) : null}
           </View>
+        ) : locked ? (
+          <Text variant="caption" tone="muted" align="center">
+            הרכב משותף איתך לצפייה בלבד
+          </Text>
         ) : undefined
       }
     >
       <FormReadOnly.Provider value={!editing}>{children}</FormReadOnly.Provider>
-      {onDelete && (
+      {onDelete && !locked && (
         <ConfirmDialog
           visible={confirmDelete}
           title={deleteTitle ?? 'למחוק?'}

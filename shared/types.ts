@@ -45,6 +45,13 @@ export interface Car {
   blocks: InfoBlock[]
   /** emails of users the car is shared with */
   sharedWith: string[]
+  /** those of `sharedWith` who may only look (view-only); everyone else in
+   *  `sharedWith` may edit. Enforced by the Firestore and Storage rules. */
+  viewers?: string[]
+  /** the car's document categories (the tabs of its documents screen), in
+   *  order; unset = DEFAULT_DOCUMENT_CATEGORIES. "ביטוח" is a fixed tab of
+   *  its own and is never stored here. */
+  docCategories?: string[]
   /** position in the garage (the owner's order); falls back to createdAt */
   order?: number
   /** sold or no longer in use: kept with its history, out of reminders */
@@ -120,7 +127,15 @@ export interface InsuranceRecord {
   updatedAt: number
 }
 
-export type DocumentCategory = 'רישיון רכב' | 'ביטוח' | 'טסט' | 'קבלה' | 'תמונה' | 'אחר'
+/** A document's category: one of the car's own categories (editable by the
+ *  user), "ביטוח", or '' when its category was deleted. */
+export type DocumentCategory = string
+
+/** The insurance category: a fixed tab that also holds the car's policies. */
+export const INSURANCE_CATEGORY = 'ביטוח'
+
+/** A new car's document categories (besides the fixed insurance tab). */
+export const DEFAULT_DOCUMENT_CATEGORIES = ['רישיון רכב', 'טסט', 'קבלה', 'תמונה', 'אחר']
 
 export interface CarDocument {
   id: string

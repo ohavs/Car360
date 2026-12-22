@@ -1,29 +1,45 @@
 import * as Clipboard from 'expo-clipboard'
-import { Copy, FileDown, Link2, Link2Off, RefreshCw, Send, UserMinus, UserPlus, Users } from 'lucide-react-native'
+import { useRouter } from 'expo-router'
+import { Copy, Crown, Eye, FileDown, Link2, Link2Off, LogOut, PencilLine, RefreshCw, Send, UserMinus, UserPlus } from 'lucide-react-native'
 import { useState } from 'react'
 import { Share, StyleSheet, View } from 'react-native'
 import { carDisplayName } from '@shared/reminders'
 import type { Car } from '@shared/types'
-import { PUBLIC_BASE, publishPassport, setSharedWith, unpublishPassport } from '../../data/share'
+import { shareRole, type CarRole } from '../../data/CarsProvider'
+import { leaveShare, PUBLIC_BASE, publishPassport, setSharing, unpublishPassport } from '../../data/share'
 import { useTheme } from '../../theme/ThemeProvider'
 import { radius, space } from '../../theme/tokens'
-import { Button, ConfirmDialog, IconButton, ListItem, SectionHeader, Sheet, Text, TextField, useSnackbar } from '../../ui'
+import { ActionSheet, Button, ConfirmDialog, IconButton, ListItem, ModeSwitch, SectionHeader, Sheet, Text, TextField, useSnackbar } from '../../ui'
 import { useAuth } from '../auth/AuthProvider'
 import { sharePassportPdf } from './passportPdf'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+type Role = Exclude<CarRole, 'owner'>
+const ROLE_LABEL: Record<Role, string> = { edit: 'עריכה', view: 'צפייה בלבד' }
+const ROLE_OPTIONS = [
+  { value: 'edit' as const, label: 'עריכה', icon: PencilLine },
+  { value: 'view' as const, label: 'צפייה בלבד', icon: Eye },
+]
+
 /** Everything about sharing one car, in one sheet: the passport as a PDF, a
- *  public read-only link, and the family members who can edit it with you. */
+ *  public read-only link, and the people who share it with you — each either
+ *  to edit or only to look. Someone it is shared with can leave it here. */
 export function ShareSheet({ car, onClose }: { car: Car; onClose: () => void }) {
   const { user } = useAuth()
   const { colors } = useTheme()
   const snack = useSnackbar()
+  const router = useRouter()
   const isOwner = car.ownerId === user?.uid
+  const me = user?.email.toLowerCase() ?? ''
+  const viewers = car.viewers ?? []
   const [email, setEmail] = useState('')
+  const [role, setRole] = useState<Role>('edit')
   const [emailError, setEmailError] = useState<string | null>(null)
   const [busy, setBusy] = useState<'pdf' | 'link' | 'invite' | null>(null)
+  const [person, setPerson] = useState<string | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
+  const [leaving, setLeaving] = useState(false)
   const [revoking, setRevoking] = useState(false)
   const url = car.publicToken ? `${PUBLIC_BASE}${car.publicToken}` : null
   const name = carDisplayName(car)
@@ -47,15 +63,36 @@ export function ShareSheet({ car, onClose }: { car: Car; onClose: () => void }) 
   const invite = () => {
     const normalized = email.trim().toLowerCase()
     if (!EMAIL.test(normalized)) return setEmailError('כתובת אימייל לא תקינה')
-    if (car.sharedWith.includes(normalized) || normalized === user?.email.toLowerCase()) return setEmailError('לכתובת הזו כבר יש גישה')
+    if (car.sharedWith.includes(normalized) || normalized === me) return setEmailError('לכתובת הזו כבר יש גישה')
     void run(
       'invite',
       async () => {
-        await setSharedWith(car, [...car.sharedWith, normalized])
+        await setSharing(car, [...car.sharedWith, normalized], role === 'view' ? [...viewers, normalized] : viewers)
         setEmail('')
-        snack(`ל-${normalized} יש עכשיו גישה ${toName}`, { tone: 'success' })
+        snack(`${normalized} ${role === 'view' ? 'יכול/ה לצפות' : 'יכול/ה לצפות ולערוך'} ${toName}`, {
+          tone: 'success',
+          action: { label: 'שליחת הודעה', onPress: () => tell(normalized) },
+        })
       },
       'השיתוף נכשל — בדקו את החיבור ונסו שוב',
+    )
+  }
+
+  // the invitee isn't notified by the app: a message they can act on
+  const tell = (to: string) =>
+    void Share.share({
+      message: `שיתפתי איתך את ${name} ב-Car360. נכנסים עם חשבון Google של ${to} והרכב כבר מחכה שם — באפליקציה או ב-${PUBLIC_BASE.replace(/\/p\/$/, '')}`,
+    }).catch(() => {})
+
+  const changeRole = (target: string, next: Role) => {
+    if (shareRole(car, target) === next) return
+    void run(
+      'invite',
+      async () => {
+        await setSharing(car, car.sharedWith, next === 'view' ? [...viewers, target] : viewers.filter((e) => e !== target))
+        snack(next === 'view' ? `${target} יכול/ה עכשיו רק לצפות` : `${target} יכול/ה עכשיו גם לערוך`, { tone: 'success' })
+      },
+      'השינוי נכשל — בדקו את החיבור ונסו שוב',
     )
   }
 
@@ -119,26 +156,31 @@ export function ShareSheet({ car, onClose }: { car: Car; onClose: () => void }) 
         />
       )}
 
-      <SectionHeader title="בני משפחה ושותפים" />
+      <SectionHeader title="שיתוף עם אנשים" />
       <Text variant="caption" tone="muted">
-        מי שמשותף רואה את הרכב אצלו, עורך טיפולים ומסמכים ומקבל תזכורות. הוא נכנס עם חשבון Google של הכתובת הזו.
+        מי שמשותף רואה את הרכב אצלו באפליקציה ומקבל תזכורות. בעריכה הוא גם מוסיף ומשנה טיפולים, מסמכים והוצאות; בצפייה — רק מסתכל. נכנסים עם חשבון
+        Google של הכתובת.
       </Text>
-      {car.sharedWith.length > 0 && (
-        <View>
-          {car.sharedWith.map((e) => (
+      <View>
+        <ListItem icon={Crown} title={isOwner ? 'את/ה' : (car.ownerEmail ?? 'הבעלים')} subtitle="בעלים" />
+        {car.sharedWith.map((e) => {
+          const r = shareRole(car, e)
+          return (
             <ListItem
               key={e}
-              icon={Users}
-              title={e}
+              icon={r === 'view' ? Eye : PencilLine}
+              title={e === me ? `${e} (את/ה)` : e}
+              subtitle={ROLE_LABEL[r]}
+              onPress={isOwner ? () => setPerson(e) : undefined}
               trailing={isOwner ? <IconButton icon={UserMinus} label={`הסרת ${e}`} onPress={() => setRemoving(e)} /> : undefined}
             />
-          ))}
-        </View>
-      )}
+          )
+        })}
+      </View>
       {isOwner ? (
-        <View style={styles.row}>
+        <>
           <TextField
-            label="אימייל"
+            label="אימייל של מי לשתף"
             value={email}
             onChangeText={(t) => {
               setEmail(t)
@@ -149,17 +191,47 @@ export function ShareSheet({ car, onClose }: { car: Car; onClose: () => void }) 
             autoCapitalize="none"
             autoComplete="email"
             ltr
-            style={styles.flex}
             onSubmitEditing={invite}
           />
-          <IconButton icon={UserPlus} label="הוספה" tonal onPress={invite} />
-        </View>
+          <ModeSwitch value={role} onChange={setRole} options={ROLE_OPTIONS} label="הרשאה" />
+          <Button
+            label={role === 'view' ? 'שיתוף לצפייה' : 'שיתוף לעריכה'}
+            icon={UserPlus}
+            variant="tonal"
+            loading={busy === 'invite'}
+            onPress={invite}
+          />
+        </>
       ) : (
-        <Text variant="caption" tone="muted">
-          רק הבעלים של הרכב יכול להוסיף או להסיר שותפים.
-        </Text>
+        <>
+          <Text variant="caption" tone="muted">
+            {`הרכב משותף איתך ל${ROLE_LABEL[shareRole(car, me)]}. רק הבעלים מוסיף, מסיר או משנה הרשאות.`}
+          </Text>
+          <Button label="יציאה מהשיתוף" icon={LogOut} variant="outlined" onPress={() => setLeaving(true)} />
+        </>
       )}
 
+      {person && (
+        <ActionSheet
+          title={person}
+          onClose={() => setPerson(null)}
+          actions={[
+            {
+              icon: PencilLine,
+              label: shareRole(car, person) === 'edit' ? 'עריכה · ההרשאה הנוכחית' : 'עריכה',
+              subtitle: 'רואה, מוסיף ומשנה',
+              onPress: () => changeRole(person, 'edit'),
+            },
+            {
+              icon: Eye,
+              label: shareRole(car, person) === 'view' ? 'צפייה בלבד · ההרשאה הנוכחית' : 'צפייה בלבד',
+              subtitle: 'רואה הכול, לא משנה כלום',
+              onPress: () => changeRole(person, 'view'),
+            },
+            { icon: UserMinus, label: 'הסרת השיתוף', destructive: true, onPress: () => setRemoving(person) },
+          ]}
+        />
+      )}
       <ConfirmDialog
         visible={removing !== null}
         title="להסיר את השיתוף?"
@@ -170,7 +242,28 @@ export function ShareSheet({ car, onClose }: { car: Car; onClose: () => void }) 
         onConfirm={() => {
           const e = removing
           setRemoving(null)
-          if (e) void run('invite', () => setSharedWith(car, car.sharedWith.filter((x) => x !== e)), 'ההסרה נכשלה')
+          if (e) void run('invite', () => setSharing(car, car.sharedWith.filter((x) => x !== e), viewers), 'ההסרה נכשלה')
+        }}
+      />
+      <ConfirmDialog
+        visible={leaving}
+        title="לצאת מהשיתוף?"
+        message={`${name} ייעלם מהרשימה שלך, עם התזכורות שלו. כדי לחזור צריך שהבעלים ישתף שוב.`}
+        confirmLabel="יציאה"
+        destructive
+        onCancel={() => setLeaving(false)}
+        onConfirm={() => {
+          setLeaving(false)
+          void run(
+            'invite',
+            async () => {
+              await leaveShare(car, me)
+              snack(`יצאת מהשיתוף של ${name}`, { tone: 'info' })
+              onClose()
+              if (router.canGoBack()) router.back()
+            },
+            'היציאה נכשלה — בדקו את החיבור ונסו שוב',
+          )
         }}
       />
       <ConfirmDialog

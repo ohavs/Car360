@@ -4,8 +4,9 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import type { Car, CustomReminder, DerivedReminder } from '@shared/types'
 import { dueLabel, formatDate, todayISO } from '@shared/utils'
+import { useGarage } from '../../data/CarsProvider'
 import { patchCar, saveRecord } from '../../data/mutations'
-import { routeForReminder } from '../../data/reminders'
+import { insuranceRoute, routeForReminder } from '../../data/reminders'
 import { addToCalendar } from '../../lib/calendar'
 import { haptic } from '../../lib/haptics'
 import { ListItem, Sheet, useSnackbar } from '../../ui'
@@ -36,6 +37,7 @@ const keyTail = (key: string) => key.split(':').slice(2).join(':')
 export function useReminderOpener(cars: Car[], customs: CustomReminder[], activeCarId?: string) {
   const router = useRouter()
   const snack = useSnackbar()
+  const { canEdit } = useGarage()
   const [open, setOpen] = useState<Open>(null)
 
   const openReminder = (r: DerivedReminder) => {
@@ -84,8 +86,10 @@ export function useReminderOpener(cars: Car[], customs: CustomReminder[], active
     }
   }
 
-  /** done, renew or update - straight from the row, without opening anything first */
-  const quickAction = (r: DerivedReminder): QuickAction => {
+  /** done, renew or update - straight from the row, without opening anything
+   *  first. None on a car shared view-only: there is nothing to do there. */
+  const quickAction = (r: DerivedReminder): QuickAction | null => {
+    if (!canEdit(r.carId)) return null
     const tail = keyTail(r.key)
     switch (r.source) {
       case 'service':
@@ -115,6 +119,7 @@ export function useReminderOpener(cars: Car[], customs: CustomReminder[], active
   } else if (open?.kind === 'actions') {
     const r = open.reminder
     const tail = keyTail(r.key)
+    const editable = canEdit(r.carId)
     sheet = (
       <Sheet visible onClose={close} title={r.title}>
         <View>
@@ -131,31 +136,37 @@ export function useReminderOpener(cars: Car[], customs: CustomReminder[], active
           />
           {r.source === 'service' && (
             <>
-              <ListItem
-                icon={CheckCircle2}
-                tone="success"
-                title="סימון כבוצע"
-                subtitle="תיעוד הטיפול עם התאריך שבו נעשה — והתזכורת נסגרת"
-                onPress={() => go({ pathname: '/car/[id]/service-edit', params: { id: r.carId, from: tail } })}
-              />
+              {editable && (
+                <ListItem
+                  icon={CheckCircle2}
+                  tone="success"
+                  title="סימון כבוצע"
+                  subtitle="תיעוד הטיפול עם התאריך שבו נעשה — והתזכורת נסגרת"
+                  onPress={() => go({ pathname: '/car/[id]/service-edit', params: { id: r.carId, from: tail } })}
+                />
+              )}
               <ListItem icon={ChevronLeft} title="לכל הטיפולים" onPress={() => go(`/car/${r.carId}/services`)} />
             </>
           )}
           {r.source === 'insurance' && (
             <>
-              <ListItem
-                icon={RefreshCw}
-                tone="success"
-                title="חידשתי את הביטוח"
-                subtitle="פוליסה חדשה, עם התאריכים של השנה הבאה"
-                onPress={() => go({ pathname: '/car/[id]/insurance-edit', params: { id: r.carId, kind: tail } })}
-              />
-              <ListItem icon={ChevronLeft} title="לכל הפוליסות" onPress={() => go(`/car/${r.carId}/insurance`)} />
+              {editable && (
+                <ListItem
+                  icon={RefreshCw}
+                  tone="success"
+                  title="חידשתי את הביטוח"
+                  subtitle="פוליסה חדשה, עם התאריכים של השנה הבאה"
+                  onPress={() => go({ pathname: '/car/[id]/insurance-edit', params: { id: r.carId, kind: tail } })}
+                />
+              )}
+              <ListItem icon={ChevronLeft} title="לכל הפוליסות" onPress={() => go(insuranceRoute(r.carId))} />
             </>
           )}
           {r.source === 'block' && (
             <>
-              <ListItem icon={CheckCircle2} tone="success" title="סימון כבוצע" subtitle="התזכורת לא תופיע יותר" onPress={() => void blockDone(r)} />
+              {editable && (
+                <ListItem icon={CheckCircle2} tone="success" title="סימון כבוצע" subtitle="התזכורת לא תופיע יותר" onPress={() => void blockDone(r)} />
+              )}
               <ListItem icon={ChevronLeft} title="לפרטי הרכב" onPress={() => go(`/car/${r.carId}`)} />
             </>
           )}

@@ -14,7 +14,7 @@ import { AppBar, Button, Card, CarThumb, ConfirmDialog, EmptyState, IconButton, 
 /** The garage: order the cars, archive one that was sold (its history stays),
  *  bring it back, or delete it for good. */
 export default function GarageScreen() {
-  const { allCars } = useGarage()
+  const { allCars, canEdit, roleOf } = useGarage()
   const { user } = useAuth()
   const router = useRouter()
   const snack = useSnackbar()
@@ -34,7 +34,8 @@ export default function GarageScreen() {
     const next = [...active]
     const [car] = next.splice(index, 1)
     next.splice(index + by, 0, car)
-    void Promise.all(next.map((c, i) => (c.order === i ? null : patchCar(c.id, { order: i })))).catch(() =>
+    // a car shared view-only can't be written to: it keeps its place
+    void Promise.all(next.map((c, i) => (c.order === i || !canEdit(c.id) ? null : patchCar(c.id, { order: i })))).catch(() =>
       snack('השינוי נכשל — בדקו את החיבור ונסו שוב', { tone: 'error' }),
     )
   }
@@ -50,7 +51,7 @@ export default function GarageScreen() {
               key={car.id}
               leading={<CarThumb uri={car.imageUrl} kind={car.imageKind} />}
               title={carDisplayName(car)}
-              subtitle={[formatPlate(car.plate), car.ownerId !== user?.uid ? 'משותף איתך' : null].filter(Boolean).join(' · ')}
+              subtitle={[formatPlate(car.plate), { owner: null, edit: 'משותף איתך', view: 'משותף איתך · צפייה' }[roleOf(car)]].filter(Boolean).join(' · ')}
               onPress={() => router.push(`/car/${car.id}`)}
               trailing={
                 <View style={styles.actions}>
@@ -78,14 +79,16 @@ export default function GarageScreen() {
                 subtitle={[formatPlate(car.plate), car.archivedAt ? `בארכיון מ-${formatDate(car.archivedAt)}` : null].filter(Boolean).join(' · ')}
                 onPress={() => router.push(`/car/${car.id}`)}
                 trailing={
-                  <View style={styles.actions}>
-                    <IconButton
-                      icon={ArchiveRestore}
-                      label="החזרה לשימוש"
-                      onPress={() => void run(patchCar(car.id, { archived: false, archivedAt: null } as never), `${carDisplayName(car)} חזר לחניה`)}
-                    />
-                    <IconButton icon={Trash2} label="מחיקה לצמיתות" onPress={() => setDeleting(car)} />
-                  </View>
+                  car.ownerId !== user?.uid ? undefined : (
+                    <View style={styles.actions}>
+                      <IconButton
+                        icon={ArchiveRestore}
+                        label="החזרה לשימוש"
+                        onPress={() => void run(patchCar(car.id, { archived: false, archivedAt: null } as never), `${carDisplayName(car)} חזר לחניה`)}
+                      />
+                      <IconButton icon={Trash2} label="מחיקה לצמיתות" onPress={() => setDeleting(car)} />
+                    </View>
+                  )
                 }
               />
             ))}

@@ -66,6 +66,8 @@ export default function SharePage() {
     await repo.saveCar({
       ...car,
       sharedWith: car.sharedWith.filter((e) => e !== removeEmail),
+      // a view-only role goes with the share (set in the Android app)
+      ...(car.viewers ? { viewers: car.viewers.filter((e) => e !== removeEmail) } : {}),
       updatedAt: Date.now(),
     })
     await refresh()

@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react-native'
 import { useState } from 'react'
 import { carDisplayName } from '@shared/reminders'
 import type { ExpenseRecord } from '@shared/types'
+import { useGarage } from '../../../data/CarsProvider'
 import { useCarParam } from '../../../features/cars/useCarParam'
 import { ExpensesOverview } from '../../../features/expenses/ExpensesOverview'
 import { ExpenseSheet } from '../../../features/expenses/ExpenseSheet'
@@ -12,13 +13,14 @@ import { AppBar, FAB, Screen } from '../../../ui'
 export default function ExpensesScreen() {
   const { id, car } = useCarParam()
   const { services, insurances, expenses } = useCarRecords(id)
+  const editable = useGarage().canEdit(id)
   // null: closed · 'new' · an expense to edit
   const [editing, setEditing] = useState<ExpenseRecord | 'new' | null>(null)
 
   return (
     <Screen
       header={<AppBar title="הוצאות" subtitle={car ? carDisplayName(car) : undefined} back />}
-      fab={car ? <FAB icon={Plus} label="הוצאה חדשה" onPress={() => setEditing('new')} /> : undefined}
+      fab={car && editable ? <FAB icon={Plus} label="הוצאה חדשה" onPress={() => setEditing('new')} /> : undefined}
     >
       {car && <ExpensesOverview car={car} services={services} insurances={insurances} expenses={expenses} onEdit={setEditing} />}
       {editing && car && (

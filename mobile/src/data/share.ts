@@ -53,4 +53,14 @@ export async function unpublishPassport(car: Car): Promise<void> {
   await patchCar(car.id, { publicToken: null } as never)
 }
 
-export const setSharedWith = (car: Car, emails: string[]) => patchCar(car.id, { sharedWith: emails })
+/** Who the car is shared with, and which of them may only look. */
+export const setSharing = (car: Car, sharedWith: string[], viewers: string[]) =>
+  patchCar(car.id, { sharedWith, viewers: viewers.filter((e) => sharedWith.includes(e)) })
+
+/** A car shared with me, taken off my list: the only change the rules let
+ *  someone who isn't the owner make to the sharing. */
+export const leaveShare = (car: Car, email: string) =>
+  patchCar(car.id, {
+    sharedWith: car.sharedWith.filter((e) => e !== email),
+    ...(car.viewers ? { viewers: car.viewers.filter((e) => e !== email) } : {}),
+  })

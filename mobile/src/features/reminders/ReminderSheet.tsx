@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native'
 import { carDisplayName } from '@shared/reminders'
 import type { Car, CustomReminder } from '@shared/types'
 import { daysUntil, formatDate, newId, todayISO } from '@shared/utils'
+import { useGarage } from '../../data/CarsProvider'
 import { deleteRecord, saveRecord } from '../../data/mutations'
 import { addToCalendar } from '../../lib/calendar'
 import { useTheme } from '../../theme/ThemeProvider'
@@ -25,7 +26,7 @@ function dueDetail(iso: string): string {
 
 /** Add or edit a reminder of the user's own: what, which car, when. */
 export function ReminderSheet({
-  cars,
+  cars: allCars,
   defaultCarId,
   reminder,
   onClose,
@@ -40,6 +41,10 @@ export function ReminderSheet({
   const sheet = useLocalSheet(onClose)
   const mode = useEditMode(!reminder)
   const { colors } = useTheme()
+  const { canEdit } = useGarage()
+  // a car shared view-only takes no reminders; one already on it only shows
+  const locked = reminder ? !canEdit(reminder.carId) : false
+  const cars = allCars.filter((c) => canEdit(c.id) || c.id === reminder?.carId)
   // "סימון כבוצע" opens a when-was-it-done picker in place
   const [marking, setMarking] = useState(false)
   const [doneAt, setDoneAt] = useState(todayISO())
@@ -47,7 +52,7 @@ export function ReminderSheet({
     () =>
       reminder ?? {
         id: newId(),
-        carId: defaultCarId ?? cars[0]?.id ?? '',
+        carId: (defaultCarId && canEdit(defaultCarId) ? defaultCarId : cars[0]?.id) ?? '',
         title: '',
         dueDate: todayISO(),
         done: false,
@@ -109,6 +114,7 @@ export function ReminderSheet({
     <FormSheet
       route={sheet}
       mode={mode}
+      carId={reminder?.carId}
       size="auto"
       title={reminder?.done ? 'תזכורת שבוצעה' : reminder ? (mode.editing ? 'עריכת תזכורת' : 'תזכורת') : 'תזכורת חדשה'}
       subtitle={cars.length > 1 ? undefined : cars[0] ? carDisplayName(cars[0]) : undefined}
@@ -121,7 +127,7 @@ export function ReminderSheet({
       deleteTitle="למחוק את התזכורת?"
       deleteMessage={`התזכורת "${start.title}" תימחק. אי אפשר לשחזר.`}
     >
-      {reminder?.done ? (
+      {locked ? null : reminder?.done ? (
         <View style={[styles.doneBox, { backgroundColor: colors.successContainer }]}>
           <CheckCircle2 size={22} color={colors.success} strokeWidth={2.2} />
           <Text variant="bodyStrong" tone="success" style={styles.flex}>

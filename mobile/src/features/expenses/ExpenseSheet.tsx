@@ -77,6 +77,7 @@ export function ExpenseSheet({ car, expense, onClose }: { car: Car; expense?: Ex
     <FormSheet
       route={sheet}
       mode={mode}
+      carId={car.id}
       title={expense ? (mode.editing ? 'עריכת הוצאה' : 'הוצאה') : 'הוצאה חדשה'}
       dirty={dirty}
       saving={saving}
@@ -152,6 +153,7 @@ export function OdometerSheet({ car, onClose }: { car: Car; onClose: () => void 
   return (
     <FormSheet
       route={sheet}
+      carId={car.id}
       size="auto"
       title="עדכון קילומטראז׳"
       dirty={km !== undefined}

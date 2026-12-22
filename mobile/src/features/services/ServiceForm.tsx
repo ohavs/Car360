@@ -135,6 +135,7 @@ export function ServiceForm({ car, initial, from }: { car: Car; initial?: Servic
     <FormSheet
       route={route}
       mode={mode}
+      carId={car.id}
       title={initial ? (mode.editing ? 'עריכת טיפול' : 'טיפול') : from ? 'תיעוד טיפול שבוצע' : 'טיפול חדש'}
       subtitle={carDisplayName(car)}
       dirty={dirty}

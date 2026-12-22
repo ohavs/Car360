@@ -157,6 +157,7 @@ export function CarForm({ initial }: { initial?: Car }) {
   return (
     <FormSheet
       route={route}
+      carId={isNew ? undefined : start.id}
       title={isNew ? 'רכב חדש' : 'עריכת רכב'}
       subtitle={isNew ? undefined : carDisplayName(start)}
       dirty={dirty}

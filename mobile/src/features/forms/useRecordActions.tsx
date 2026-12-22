@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router'
 import { Pencil, Trash2 } from 'lucide-react-native'
 import { useCallback, useState } from 'react'
 import type { InsuranceRecord, ServiceRecord } from '@shared/types'
+import { useGarage } from '../../data/CarsProvider'
 import { deleteRecord } from '../../data/mutations'
 import { ActionSheet, ConfirmDialog, useSnackbar } from '../../ui'
 
@@ -14,6 +15,7 @@ const NOUN = { services: 'הטיפול', insurances: 'הפוליסה' } as const
 export function useRecordActions() {
   const router = useRouter()
   const snack = useSnackbar()
+  const { canEdit } = useGarage()
   const [acting, setActing] = useState<(Kind & { title: string }) | null>(null)
   const [deleting, setDeleting] = useState<(Kind & { title: string }) | null>(null)
 
@@ -58,10 +60,15 @@ export function useRecordActions() {
     </>
   )
 
-  const openService = useCallback((rec: ServiceRecord) => setActing({ sub: 'services', rec, title: rec.title || 'טיפול' }), [])
+  // a car shared view-only has nothing to edit or delete: the long press does nothing
+  const openService = useCallback(
+    (rec: ServiceRecord) => canEdit(rec.carId) && setActing({ sub: 'services', rec, title: rec.title || 'טיפול' }),
+    [canEdit],
+  )
   const openPolicy = useCallback(
-    (rec: InsuranceRecord) => setActing({ sub: 'insurances', rec, title: [rec.kind, rec.company].filter(Boolean).join(' · ') }),
-    [],
+    (rec: InsuranceRecord) =>
+      canEdit(rec.carId) && setActing({ sub: 'insurances', rec, title: [rec.kind, rec.company].filter(Boolean).join(' · ') }),
+    [canEdit],
   )
   return { openService, openPolicy, element }
 }

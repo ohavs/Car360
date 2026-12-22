@@ -1,15 +1,18 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // photos of a car: only its owner and the people it is shared with may
-    // write or delete them. Reading goes through the download URL's token.
+    // photos of a car: only its owner and the people it is shared with to
+    // edit may write or delete them (not view-only shares, listed in
+    // `viewers`). Reading goes through the download URL's token.
     function car(carId) {
       return firestore.get(/databases/(default)/documents/cars/$(carId)).data;
     }
     function canAccess(carId) {
       return request.auth != null && (
         car(carId).ownerId == request.auth.uid ||
-        (request.auth.token.email != null && car(carId).sharedWith.hasAny([request.auth.token.email]))
+        (request.auth.token.email != null
+          && car(carId).sharedWith.hasAny([request.auth.token.email])
+          && !car(carId).get('viewers', []).hasAny([request.auth.token.email]))
       );
     }
     // a brand-new car's photo is uploaded before the car itself is saved

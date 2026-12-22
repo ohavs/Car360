@@ -45,7 +45,9 @@ const GROUPS: { title: string; test: (d: number) => boolean }[] = [
 ]
 
 export default function RemindersScreen() {
-  const { cars, loading: carsLoading, activeCar } = useGarage()
+  const { cars, loading: carsLoading, activeCar, canEdit } = useGarage()
+  // a new reminder needs a car the user may write to (not one shared view-only)
+  const canAdd = cars.some((c) => canEdit(c.id))
   const { reminders, customs, loading } = useReminders()
   const router = useRouter()
   const { permission, canAsk, requestPermission } = useNotifications()
@@ -75,7 +77,7 @@ export default function RemindersScreen() {
   return (
     <Screen
       header={<AppBar title="תזכורות" subtitle="טסט, ביטוחים, טיפולים — הכול במקום אחד" />}
-      fab={cars.length > 0 ? <FAB icon={BellPlus} label="תזכורת חדשה" onPress={() => setEditing('new')} /> : undefined}
+      fab={canAdd ? <FAB icon={BellPlus} label="תזכורת חדשה" onPress={() => setEditing('new')} /> : undefined}
     >
       {permission !== 'granted' && (
         <Card onPress={() => void (canAsk ? requestPermission() : router.push('/notifications'))} accessibilityLabel="הפעלת התראות">
@@ -101,7 +103,7 @@ export default function RemindersScreen() {
           icon={Bell}
           title="אין תזכורות"
           subtitle="תאריכי טסט, ביטוח וטיפולים יופיעו כאן לבד — ואפשר גם להוסיף תזכורת משלכם"
-          action={cars.length > 0 ? <Button label="תזכורת חדשה" icon={BellPlus} onPress={() => setEditing('new')} /> : undefined}
+          action={canAdd ? <Button label="תזכורת חדשה" icon={BellPlus} onPress={() => setEditing('new')} /> : undefined}
         />
       ) : (
         groups.map((g) => (
@@ -161,7 +163,7 @@ function ReminderRow({
   reminder: DerivedReminder
   car?: CarModel
   onPress: () => void
-  action: QuickAction
+  action: QuickAction | null
 }) {
   const { icon: Icon, label } = SOURCE[r.source]
   return (
@@ -172,7 +174,9 @@ function ReminderRow({
       titleLines={2}
       subtitle={`${dueLabel(r.dueDate)} · ${formatDate(r.dueDate)}${r.time ? ` ${r.time}` : ''} · ${label}`}
       onPress={onPress}
-      trailing={<ActionPill icon={action.icon} label={action.label} onPress={action.run} accessibilityLabel={`${action.label}: ${r.title}`} />}
+      trailing={
+        action ? <ActionPill icon={action.icon} label={action.label} onPress={action.run} accessibilityLabel={`${action.label}: ${r.title}`} /> : undefined
+      }
     />
   )
 }

@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native'
 import { carDisplayName } from '@shared/reminders'
 import type { ServiceRecord } from '@shared/types'
 import { agoLabel, dueLabel, dueStatus, formatDate, formatMoney, formatNumber } from '@shared/utils'
+import { useGarage } from '../../../data/CarsProvider'
 import { useLiveSub } from '../../../data/live'
 import { useCarParam } from '../../../features/cars/useCarParam'
 import { useRecordActions } from '../../../features/forms/useRecordActions'
@@ -18,6 +19,7 @@ export default function ServicesScreen() {
   const [viewing, setViewing] = useState<{ photos: string[]; index: number; title: string } | null>(null)
   const router = useRouter()
   const actions = useRecordActions()
+  const editable = useGarage().canEdit(id)
   const add = () => router.push(`/car/${id}/service-edit`)
 
   const { years, total } = useMemo(() => {
@@ -39,7 +41,7 @@ export default function ServicesScreen() {
   return (
     <Screen
       header={<AppBar title="טיפולים ותיקונים" subtitle={car ? carDisplayName(car) : undefined} back />}
-      fab={items.length > 0 ? <FAB icon={Plus} label="טיפול חדש" onPress={add} /> : undefined}
+      fab={items.length > 0 && editable ? <FAB icon={Plus} label="טיפול חדש" onPress={add} /> : undefined}
     >
       {loading && items.length === 0 ? (
         [0, 1, 2].map((i) => <Skeleton key={i} height={88} radius={radius.card} />)
@@ -48,7 +50,7 @@ export default function ServicesScreen() {
           icon={Wrench}
           title="אין טיפולים מתועדים"
           subtitle="תיעוד טיפולים שומר על ערך הרכב ועוזר לזכור מה נעשה ומתי"
-          action={<Button label="תיעוד טיפול ראשון" icon={Plus} onPress={add} />}
+          action={editable ? <Button label="תיעוד טיפול ראשון" icon={Plus} onPress={add} /> : undefined}
         />
       ) : (
         <>
