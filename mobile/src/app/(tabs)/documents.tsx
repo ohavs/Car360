@@ -1,37 +1,56 @@
-import { FilePlus2, FileText } from 'lucide-react-native'
+import { CarFront, FileText } from 'lucide-react-native'
+import { useState } from 'react'
 import { carDisplayName } from '@shared/reminders'
 import { useGarage } from '../../data/CarsProvider'
 import { useCarDocuments } from '../../features/documents/useCarDocuments'
-import { radius, space } from '../../theme/tokens'
-import { AppBar, EmptyState, FAB, Screen, Skeleton, TileStrip } from '../../ui'
+import { radius } from '../../theme/tokens'
+import { ActionSheet, AppBar, EmptyState, IconButton, Screen, Skeleton } from '../../ui'
 
-/** The active car's documents, right away — with a car switch on top when
- *  there is more than one car (it also switches the car on the home screen). */
+/** The active car's documents, right away. With more than one car, a car
+ *  button in the app bar switches it (also on the home screen). */
 export default function DocumentsTab() {
   const { cars, loading, activeCar, setActiveCarId } = useGarage()
+  // the chosen tab carries over to another car when it has one by that name
   const docs = useCarDocuments(activeCar?.id)
+  const [picking, setPicking] = useState(false)
 
   return (
     <Screen
-      header={<AppBar title="מסמכים ותמונות" subtitle={activeCar && cars.length === 1 ? carDisplayName(activeCar) : undefined} />}
-      fab={activeCar ? <FAB icon={FilePlus2} label="מסמך חדש" onPress={docs.add} /> : undefined}
+      header={
+        <>
+          <AppBar
+            title="מסמכים"
+            subtitle={activeCar ? carDisplayName(activeCar) : undefined}
+            actions={
+              <>
+                {docs.actions}
+                {cars.length > 1 && <IconButton icon={CarFront} label="החלפת רכב" onPress={() => setPicking(true)} />}
+              </>
+            }
+          />
+          {docs.tabs}
+        </>
+      }
+      fab={docs.fab}
     >
       {loading ? (
         <Skeleton height={180} radius={radius.card} />
       ) : !activeCar ? (
         <EmptyState icon={FileText} title="עוד אין רכבים" subtitle="הוסיפו רכב כדי לשמור מסמכים" />
       ) : (
-        <>
-          {cars.length > 1 && (
-            <TileStrip
-              tiles={cars.map((c) => ({ value: c.id, label: carDisplayName(c) }))}
-              selected={activeCar.id}
-              onSelect={setActiveCarId}
-              bleed={space.lg}
-            />
-          )}
-          {docs.content}
-        </>
+        docs.content
+      )}
+      {picking && (
+        <ActionSheet
+          title="המסמכים של…"
+          onClose={() => setPicking(false)}
+          actions={cars.map((c) => ({
+            icon: CarFront,
+            label: carDisplayName(c),
+            subtitle: c.id === activeCar?.id ? 'מוצג עכשיו' : undefined,
+            onPress: () => setActiveCarId(c.id),
+          }))}
+        />
       )}
     </Screen>
   )

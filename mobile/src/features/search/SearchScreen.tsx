@@ -126,8 +126,8 @@ export function SearchScreen() {
           key: d.id,
           icon: FileText,
           title: d.title,
-          subtitle: `${d.category} · ${name(d.carId)}`,
-          href: `/car/${d.carId}/documents`,
+          subtitle: `${d.category || 'ללא קטגוריה'} · ${name(d.carId)}`,
+          href: `/car/${d.carId}/documents${d.category ? `?tab=${encodeURIComponent(d.category)}` : ''}`,
         })
     }
     for (const r of index?.reminders ?? []) {

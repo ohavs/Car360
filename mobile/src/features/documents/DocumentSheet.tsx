@@ -2,8 +2,9 @@ import { Image } from 'expo-image'
 import { Camera, FileType2, Images, ScanLine } from 'lucide-react-native'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import type { CarDocument, DocumentCategory } from '@shared/types'
+import { DEFAULT_DOCUMENT_CATEGORIES, INSURANCE_CATEGORY, type CarDocument } from '@shared/types'
 import { newId } from '@shared/utils'
+import { useGarage } from '../../data/CarsProvider'
 import { deleteImage, isLocal, pickErrorMessage, pickImages, storeDocumentImage, type PickSource } from '../../data/images'
 import { deleteRecord, saveRecord } from '../../data/mutations'
 import { useTheme } from '../../theme/ThemeProvider'
@@ -12,14 +13,13 @@ import { Button, FieldGroup, InputRow, Text, TileStrip, Touchable, useSnackbar }
 import { FormSheet, useEditMode, useLocalSheet, useSaver } from '../forms/FormSheet'
 import { isDirty } from '../../lib/dirty'
 
-export const CATEGORIES: DocumentCategory[] = ['רישיון רכב', 'ביטוח', 'טסט', 'קבלה', 'תמונה', 'אחר']
-
 /** Add a document (photo first, then name and category) or edit one. */
 export function DocumentSheet({
   carId,
   doc,
   onClose,
   startEditing = false,
+  defaultCategory,
 }: {
   carId: string
   /** undefined: a new document */
@@ -27,13 +27,18 @@ export function DocumentSheet({
   onClose: () => void
   /** reached from a pencil already: open straight into editing */
   startEditing?: boolean
+  /** a new document's category (the tab it was added from) */
+  defaultCategory?: string
 }) {
   const { colors } = useTheme()
   const snack = useSnackbar()
   const sheet = useLocalSheet(onClose)
   const mode = useEditMode(!doc || startEditing)
+  // the car's own categories; the insurance one is always there
+  const own = useGarage().carById(carId)?.docCategories ?? DEFAULT_DOCUMENT_CATEGORIES
+  const categories = [INSURANCE_CATEGORY, ...own]
   const [start] = useState<CarDocument>(
-    () => doc ?? { id: newId(), carId, title: '', category: 'רישיון רכב', imageUrl: '', createdAt: 0, updatedAt: 0 },
+    () => doc ?? { id: newId(), carId, title: '', category: defaultCategory ?? own[0] ?? INSURANCE_CATEGORY, imageUrl: '', createdAt: 0, updatedAt: 0 },
   )
   const [draft, setDraft] = useState(start)
   const { saving, run } = useSaver()
@@ -68,7 +73,7 @@ export function DocumentSheet({
       await saveRecord('documents', {
         ...draft,
         ...stored,
-        title: draft.title.trim() || draft.category,
+        title: draft.title.trim() || draft.category || 'מסמך',
         createdAt: draft.createdAt || now,
         updatedAt: now,
       })
@@ -76,7 +81,7 @@ export function DocumentSheet({
         void deleteImage(doc.imageUrl)
         if (doc.thumbUrl && doc.thumbUrl !== doc.imageUrl) void deleteImage(doc.thumbUrl)
       }
-      const title = draft.title.trim() || draft.category
+      const title = draft.title.trim() || draft.category || 'מסמך'
       const total = morePages.length + 1
       for (const [i, page] of morePages.entries()) {
         const id = newId()
@@ -103,7 +108,7 @@ export function DocumentSheet({
       sheet.close()
     }, 'המחיקה נכשלה')
 
-  const name = draft.title.trim() || draft.category
+  const name = draft.title.trim() || draft.category || 'מסמך'
   const pages = morePages.length + 1
   const saveLabel = `${doc ? 'שמירת' : 'הוספת'} ${name}${pages > 1 ? ` · ${pages} עמודים` : ''}`
 
@@ -111,6 +116,7 @@ export function DocumentSheet({
     <FormSheet
       route={sheet}
       mode={mode}
+      carId={carId}
       size="auto"
       title={doc ? (mode.editing ? 'עריכת מסמך' : 'מסמך') : 'מסמך חדש'}
       dirty={dirty}
@@ -148,12 +154,12 @@ export function DocumentSheet({
         </Text>
       ) : null}
       <TileStrip
-        tiles={CATEGORIES.map((c) => ({ value: c, label: c }))}
+        tiles={categories.map((c) => ({ value: c, label: c }))}
         selected={draft.category}
         onSelect={(category) => setDraft((d) => ({ ...d, category }))}
       />
       <FieldGroup>
-        <InputRow label="שם המסמך" placeholder={draft.category} value={draft.title} onChangeText={(title) => setDraft((d) => ({ ...d, title }))} />
+        <InputRow label="שם המסמך" placeholder={draft.category || 'מסמך'} value={draft.title} onChangeText={(title) => setDraft((d) => ({ ...d, title }))} />
       </FieldGroup>
     </FormSheet>
   )

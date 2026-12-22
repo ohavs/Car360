@@ -64,8 +64,8 @@ export function useActivity(
         at,
         icon: FileText,
         title: d.title,
-        subtitle: `${d.category} · נוסף ${formatDate(at)}`,
-        onPress: () => router.push(`/car/${id}/documents`),
+        subtitle: `${d.category || 'ללא קטגוריה'} · נוסף ${formatDate(at)}`,
+        onPress: () => router.push({ pathname: '/car/[id]/documents', params: { id, tab: d.category || undefined } }),
       })
     }
     for (const p of insurances.items) {

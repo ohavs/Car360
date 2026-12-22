@@ -64,3 +64,20 @@ export async function recordOdometer(car: Car, km: number | undefined, date: str
   if (!km || km <= (car.odometer ?? 0)) return
   await patchCar(car.id, { odometer: km, odometerAt: date })
 }
+
+/**
+ * A car's document categories, changed in one batch with the documents that
+ * move because of it (a renamed category takes its documents along, a
+ * deleted one leaves them without a category: '').
+ */
+export async function saveDocCategories(carId: string, categories: string[], move?: { ids: string[]; category: string }): Promise<void> {
+  const now = Date.now()
+  const refs = move?.ids ?? []
+  // a batch holds up to 500 writes: the car and the first documents together
+  for (let i = 0; i === 0 || i < refs.length; i += 450) {
+    const batch = writeBatch(db())
+    if (i === 0) batch.update(doc(db(), 'cars', carId), { docCategories: categories, updatedAt: now })
+    for (const id of refs.slice(i, i + 450)) batch.update(doc(db(), 'cars', carId, 'documents', id), { category: move?.category ?? '', updatedAt: now })
+    await commit(batch.commit())
+  }
+}

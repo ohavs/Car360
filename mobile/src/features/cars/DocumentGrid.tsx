@@ -1,6 +1,7 @@
 import { Image } from 'expo-image'
 import { StyleSheet, View } from 'react-native'
 import type { CarDocument } from '@shared/types'
+import { formatDate } from '@shared/utils'
 import { useTheme } from '../../theme/ThemeProvider'
 import { radius, space } from '../../theme/tokens'
 import { Text, Touchable } from '../../ui'
@@ -10,11 +11,14 @@ export function DocumentGrid({
   docs,
   onOpen,
   onLongPress,
+  showCategory = true,
 }: {
   docs: CarDocument[]
   onOpen: (index: number) => void
   /** long-press: edit */
   onLongPress?: (doc: CarDocument) => void
+  /** under the title: its category (a mixed grid), or else when it was added */
+  showCategory?: boolean
 }) {
   const { colors } = useTheme()
   return (
@@ -33,13 +37,19 @@ export function DocumentGrid({
               {d.title}
             </Text>
             <Text variant="caption" tone="muted" numberOfLines={1}>
-              {d.category}
+              {showCategory ? d.category || 'ללא קטגוריה' : formatDate(isoDay(d.createdAt))}
             </Text>
           </View>
         </Touchable>
       ))}
     </View>
   )
+}
+
+/** a millisecond time as the local yyyy-mm-dd */
+function isoDay(ms: number): string {
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 const styles = StyleSheet.create({

@@ -1,18 +1,20 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Car as CarIcon, FileText, LifeBuoy, Pencil, Share2, Shield, Wrench } from 'lucide-react-native'
+import { BarChart3, Car as CarIcon, Eye, FileText, Pencil, Share2, Users, Wrench } from 'lucide-react-native'
 import { Linking, StyleSheet, View } from 'react-native'
 import { carDisplayName } from '@shared/reminders'
 import { dueLabel, dueStatus, formatDate } from '@shared/utils'
+import { useGarage } from '../../../data/CarsProvider'
 import { TestSheet } from '../../../features/cars/TestSheet'
 import { ShareSheet } from '../../../features/share/ShareSheet'
 import { useCarParam } from '../../../features/cars/useCarParam'
 import { space } from '../../../theme/tokens'
-import { AppBar, CarImage, EmptyState, FieldGroup, IconButton, InfoRow, NavTile, Plate, Screen, StatusChip, TileGrid } from '../../../ui'
+import { AppBar, CarImage, EmptyState, FieldGroup, IconButton, InfoRow, ListItem, NavTile, Plate, Screen, StatusChip, TileGrid } from '../../../ui'
 
 export default function CarDetailsScreen() {
   const { car, loading } = useCarParam()
   const router = useRouter()
+  const { roleOf } = useGarage()
   const [dateSheet, setDateSheet] = useState<'test' | 'license' | null>(null)
   const [sharing, setSharing] = useState(false)
   if (!car) {
@@ -22,6 +24,8 @@ export default function CarDetailsScreen() {
       </Screen>
     )
   }
+
+  const role = roleOf(car)
 
   const specs = [
     car.make && { title: 'יצרן ודגם', value: `${car.make} ${car.model}`.trim() },
@@ -38,9 +42,7 @@ export default function CarDetailsScreen() {
           title={carDisplayName(car)}
           back
           actions={
-            <>
-              <IconButton icon={Pencil} label="עריכת פרטי הרכב" onPress={() => router.push(`/car/${car.id}/edit`)} />
-            </>
+            role !== 'view' ? <IconButton icon={Pencil} label="עריכת פרטי הרכב" onPress={() => router.push(`/car/${car.id}/edit`)} /> : undefined
           }
         />
       }
@@ -50,12 +52,22 @@ export default function CarDetailsScreen() {
         <Plate plate={car.plate} size="large" />
       </View>
 
+      {role !== 'owner' && (
+        <FieldGroup>
+          <ListItem
+            icon={role === 'view' ? Eye : Users}
+            title={role === 'view' ? 'משותף איתך לצפייה בלבד' : 'משותף איתך לעריכה'}
+            subtitle={car.ownerEmail ? `הבעלים: ${car.ownerEmail}` : undefined}
+            onPress={() => setSharing(true)}
+          />
+        </FieldGroup>
+      )}
+
       {/* everything about this car, one tap away */}
-      <TileGrid>
+      <TileGrid columns={4}>
         <NavTile icon={Wrench} label="טיפולים" onPress={() => router.push(`/car/${car.id}/services`)} />
-        <NavTile icon={Shield} label="ביטוח" onPress={() => router.push(`/car/${car.id}/insurance`)} />
         <NavTile icon={FileText} label="מסמכים" onPress={() => router.push(`/car/${car.id}/documents`)} />
-        <NavTile icon={LifeBuoy} label="תא כפפות" onPress={() => router.push(`/car/${car.id}/glovebox`)} />
+        <NavTile icon={BarChart3} label="הוצאות" onPress={() => router.push(`/car/${car.id}/expenses`)} />
         <NavTile icon={Share2} label="שיתוף" onPress={() => setSharing(true)} />
       </TileGrid>
 
